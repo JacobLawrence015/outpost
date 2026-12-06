@@ -13,7 +13,7 @@ It is also an experiment: how large can a project get when an AI writes all the 
 
 ```
 outpost-project/         repo root
-  docs/                  ARCHITECTURE.md, CONTRACTS.md, LOG.md, PROJECT_BRIEF.md
+  docs/                  ARCHITECTURE.md, CONTRACTS.md, LOG.md, LOG_ARCHIVE.md, PROJECT_BRIEF.md
   data/                  resources.json and buildings.json now; events.json later
   outpost/               the Python package
     __init__.py          empty

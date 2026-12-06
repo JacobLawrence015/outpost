@@ -2,7 +2,7 @@
 
 The exact inputs, outputs and rules of every module. This file is the source of truth: code follows it, never the other way round. To change it, follow "Changing a contract" in ARCHITECTURE.md.
 
-Each section describes the code as it is now. Why it is that way, and when it changed, is in LOG.md (the decisions D1 to D33 and the session log). When a session settles something a section was silent on, the decision goes into that section, in the part it belongs to, replacing any text it contradicts.
+Each section describes the code as it is now. Why it is that way, and when it changed, is in LOG.md (the decisions D1 to D35 and the session log; closed items are in LOG_ARCHIVE.md). When a session settles something a section was silent on, the decision goes into that section, in the part it belongs to, replacing any text it contradicts.
 
 Labels: **Stub** means the module returns an empty result and the real behaviour comes later. **Later** means not built yet. **(session N)** marks a contract that session N builds: until then the code doesn't have it, so an earlier session must not build it. **Next time this module is opened** lists small fixes that wait for the module's next session.
 
@@ -127,7 +127,7 @@ class Content:
 
 **Tests must cover:** each type can be built and compared for equality; assigning to a field raises `dataclasses.FrozenInstanceError`; each error class is a subclass of `OutpostError`; `Content(resources=...)` alone gets an empty `buildings` dict, a new one each time; `buildings` is `Content`'s last field; `models.py` defines nothing else.
 **Tests live in:** `tests/test_models_world.py` (Date, Colonist, Building, World), `tests/test_models_changes.py` (Change, Order, DayResult), `tests/test_models_content.py` (ResourceDef, BuildingDef, Content) and `tests/test_models_errors.py` (the error classes, and the check that `models.py` defines nothing else). When a type is added or removed, update the `CONTRACT` and `SAMPLES` tables in its file, and `DATA_TYPES` in `tests/test_models_errors.py`.
-**Next time this module is opened:** the `Building.type_id` comment in `models.py` still says "(later)"; make it match the one above. The split test files repeat the same checks; fold what they share into `tests/models_helpers.py` (D29).
+**Next time this module is opened:** the `Building.type_id` comment in `models.py` still says "(later)", and the `Change.source` comment's examples differ from the one above; make both match. The module docstring restates the notes above (read-only dicts, hashing); point it at this section. The split test files repeat the same checks; fold what they share into `tests/models_helpers.py` (D29).
 
 ---
 
@@ -160,7 +160,7 @@ Extra fields are ignored in every file.
 - **Messages:** every `ContentError` message starts with the file's path. A problem inside an entry then names it as `entry N`, counting from 1 in file order, plus `(id "x")` once the id itself is valid. Example: `data/resources.json: entry 2 (id "water"): missing "start_amount"`. Invalid JSON gives the line and column. Messages are shown to the player as they are. A message about `buildings.json` never says "resource(s)" for the file's own entries.
 - **Types:** a top level that isn't a list, or an entry that isn't an object, counts as wrongly typed. `true`/`false` and decimals such as `30.0` are not whole numbers. Empty strings for `id` and `name` are allowed.
 - **Encoding:** files are read as UTF-8, and a UTF-8 byte order mark is allowed. Any other encoding, or any other failure to read the file, raises `ContentError`.
-- **JSON Python can't read:** very deep nesting or a number over 4,300 digits raises `ContentError` with `Python can't read this JSON: it is nested too deeply` or `Python can't read this JSON: a number in it has more than 4300 digits`, not a traceback or "invalid JSON". A bad value nested too deeply to quote back in a message is shown as `[...]` or `{...}` (D28).
+- **JSON Python can't read:** very deep nesting or a number over 4,300 digits raises `ContentError` with `Python can't read this JSON: it is nested too deeply` or `Python can't read this JSON: a number in it has more than N digits`, with N from `sys.get_int_max_str_digits()` at the time, not a traceback or "invalid JSON". A bad value nested too deeply to quote back in a message is shown as `[...]` or `{...}` (D28).
 - **Ids** must be unique within a file and match exactly: `"Food"` is not `food`, and a building id is never a resource id.
 - A key repeated inside one JSON object follows Python's `json`: the last one wins, silently.
 
@@ -174,7 +174,11 @@ Extra fields are ignored in every file.
 **Data:** `data/resources.json` holds one resource, `{"id": "food", "name": "Food", "start_amount": 30}`. `data/buildings.json` holds one building type, `{"id": "hydroponics", "name": "Hydroponics bay", "produces": {"food": 2}, "upkeep": {}, "start_count": 1}`.
 **Tests must cover:** a valid file of each kind; no `buildings.json`; every `ContentError` case above, in each file it applies to; extra fields ignored; file order kept in `resources`, `buildings` and each dict; `food` missing; deep nesting and a huge number in each file. Use `tmp_path` for the test data folders.
 **Tests live in:** `tests/test_content_files.py` (reading rules shared by both files, mostly run once per file), `tests/test_content_resources.py` and `tests/test_content_buildings.py`. `tests/test_content_files.py` is 298 lines: split it before adding to it.
-**Next time this module is opened** (probably for `events.json`): fold the helpers the three test files repeat into `tests/content_helpers.py` (D29), and split `tests/test_content_files.py` before adding to it. Its read-failure messages are the ones `persistence` uses too (D33), so change them in both or neither. Word the digits message with N from `sys.get_int_max_str_digits()`, as `persistence` does, rather than a fixed 4300 (they only differ if the limit is changed).
+**Next time this module is opened** (probably for `events.json`):
+- Fold the helpers the three test files repeat into `tests/content_helpers.py` (D29), and split `tests/test_content_files.py` before adding to it.
+- Word invalid JSON as `persistence` does (`invalid JSON at line L, column C: <reason>`; content's now ends with Python's own "(char N)" text), so every read-failure message matches (D33). From then on, change them in both or neither.
+- The module docstring points at a "session 14 part" this section no longer has; point it at this section.
+- `content.py` is 236 lines, and `events.json` brings its most complex checks yet: plan a split in the events contract.
 
 ---
 
@@ -189,6 +193,7 @@ Extra fields are ignored in every file.
 **Raises:** `ValueError` from both `next_date` and `season_of` if `date.day` is below 1. Only the value of `day` is checked, not its type.
 **Details:** the season names are private (`_SEASONS`), so no other module can name a season yet; the events contract must decide where they live (LOG.md).
 **Tests must cover:** day 1; the first and last day of each season; the wrap from day 40 to day 41 (spring again); a far-future day; the `ValueError` case.
+**Next time this module is opened:** the docstring restates the season day ranges and the `ValueError` rule; point it at this section.
 
 ---
 
@@ -203,7 +208,7 @@ Extra fields are ignored in every file.
 - Only living colonists act.
 - Food is handed out in the order colonists appear in `world.colonists`, `FOOD_PER_COLONIST` each, until it runs out. A colonist eats only if a full `FOOD_PER_COLONIST` is left; there are no partial meals.
 - A colonist who eats: `adjust_resource` on `food` of `-FOOD_PER_COLONIST`, and `adjust_colonist` on `hunger` of `-HUNGER_RELIEF`.
-- A colonist who cannot eat: `adjust_colonist` on `hunger` of `+HUNGER_GAIN`. If their hunger at the start of the day is `STARVING_HUNGER` or more, they also lose `STARVATION_MOOD_LOSS` mood and `STARVATION_HEALTH_LOSS` health.
+- A colonist who cannot eat: `adjust_colonist` on `hunger` of `+HUNGER_GAIN`. If their hunger in the world `propose` is given (before its own changes) is `STARVING_HUNGER` or more, they also lose `STARVATION_MOOD_LOSS` mood and `STARVATION_HEALTH_LOSS` health.
 - If a starving colonist's health would reach 0 today, add a `log` change with the text `"<name> has died of hunger."` (using the colonist's name).
 - If anyone could not eat, add one `log` change with the text `"Not enough food for everyone today."`
 - Amounts are always the full constants; `apply_changes` clamps colonist stats. Food changes never take food below 0, because only food that exists is handed out.
@@ -211,6 +216,7 @@ Extra fields are ignored in every file.
 
 **Tests must cover:** plenty of food; exactly enough; not enough (check who goes without); no food at all; a missing `food` entry; dead colonists ignored; starvation damage; the death log line; no colonists; and the standard system checks in ARCHITECTURE.md.
 **Tests live in:** `tests/test_people.py` (297 lines: split it by topic before adding to it).
+**Next time this module is opened:** the docstring says `propose` reads "the start-of-day world", which is wrong since D20 (it gets the world after `events` and `buildings`), and it restates the change-order rules. Point it at this section instead.
 
 ---
 
@@ -225,6 +231,7 @@ Extra fields are ignored in every file.
 - `economy`: trade offers, price changes, supply ship visits.
 
 Making either one real changes the end-to-end result on purpose (D17).
+**Next time these modules are opened:** their docstrings name the old heading "events.py, buildings.py, economy.py (systems)" and restate the stub behaviour and the "Later" plans; point them at this section.
 
 ---
 
@@ -245,7 +252,8 @@ Making either one real changes the end-to-end result on purpose (D17).
 - It never draws from `rng`.
 
 **Tests must cover:** production only; upkeep it can pay; upkeep it can't (idle line, no resource changes); two buildings where the first one's output pays the second one's upkeep; a building's own output not paying its own upkeep; two buildings short of the same upkeep resource (the first runs, the second idles); an unknown type; no buildings; never drawing from `rng`; and the standard system checks in ARCHITECTURE.md. Tests build `Content` with hand-made `BuildingDef`s.
-**Tests live in:** `tests/test_buildings.py`.
+**Tests live in:** `tests/test_buildings.py` (296 lines: split it by topic before adding to it).
+**Next time this module is opened:** the docstring names the old heading "buildings.py (system, session 18)"; point it at this section.
 
 ---
 
@@ -266,7 +274,7 @@ Making either one real changes the end-to-end result on purpose (D17).
 
 **`run_day` details:**
 - It checks every order's `kind` before any system runs. Any kind but `end_day` raises `OrderError`. Empty `orders` count as `end_day`; several `end_day` orders still run one day; `target` and `args` on `end_day` are ignored.
-- It runs the systems one after another: `events`, `buildings`, `people`, `economy` (D20). Each gets `make_rng(world.seed, world.date.day, name)`, made from the start-of-day date with the module name as `system_name` (D3, D8). Renaming a system's module would change all of its random outcomes, and the end-to-end result. Each system's `propose` gets the world as the systems before it left it, and its changes are applied before the next system runs. The systems are looked up when the day runs, not stored at import time, so tests can replace them.
+- It runs the systems one after another: `events`, `buildings`, `people`, `economy` (D20). Each gets `make_rng(world.seed, world.date.day, name)`, made from the start-of-day date with the module name as `system_name` (D3, D8). Renaming a system's module would change all of its random outcomes, and the end-to-end result. Each system's `propose` gets the world as the systems before it left it, and its changes are applied before the next system runs. Each system's `propose` is looked up on its module when the day runs, so a test replaces a system by patching `propose` on that module (for example `outpost.people.propose`). Patching the module's name inside `engine` does nothing, with no error.
 - When a system's changes raise, `run_day` stops there: no later system's `propose` is called, and no world is returned. There is no half-finished day.
 - Then it moves the date on with `clock.next_date`.
 - `DayResult.applied` is every change handed to `apply_changes`, in system order: log changes, changes clamped to no effect, and changes skipped because their colonist was already dead. `DayResult.log` is the `reason` of each log change, in that order.
@@ -276,7 +284,7 @@ Making either one real changes the end-to-end result on purpose (D17).
 **Must not:** print, read files, or keep state between calls.
 **Tests must cover:** `make_rng` gives the same sequence for the same arguments and different sequences for different systems or days; each change kind; colonist clamping at both ends; a resource overdraw raises and landing exactly on 0 doesn't; death at health 0 and skipping changes to dead colonists; every `ChangeError` case; `run_day` advances the date by exactly one day; the same inputs give the same `DayResult`; the input world is untouched; a later system sees an earlier system's changes and an earlier one doesn't see a later one's, using monkeypatched fake systems; each system gets its own generator from the start-of-day date; the order of `applied` and `log` across systems; a failure in a later system gives no partial result; the stub-pinning test from session 7 (with the real systems and a world without buildings, only `people` changes the world, so it fails on purpose when `events` or `economy` gets real behaviour); `is_game_over` (everyone alive, some dead, all dead, no colonists, a real `bool` returned, input untouched).
 **Tests live in:** `tests/test_engine_apply_changes.py` (297 lines: split it by topic before adding to it), `tests/test_engine_run_day.py`, `tests/test_engine_systems.py` and `tests/test_engine_game_over.py`.
-**Next time this module is opened:** when "Player orders" adds the first new change kind, move `apply_changes` and its checks into their own module.
+**Next time this module is opened:** when "Player orders" adds the first new change kind, move `apply_changes` and its checks into their own module. The docstring mentions "decisions included" and the history of session 15; point it at this section.
 
 ---
 
@@ -301,10 +309,13 @@ Making either one real changes the end-to-end result on purpose (D17).
 - It returns tuples (not lists) for `colonists` and `buildings`, and keeps `resources` in file order.
 - It can't check ids against the data, because `persistence` only imports `models`; `setup.fit_world` does that.
 
-**Messages:** every `SaveFileError` message starts with the file's path, then where the problem is, counting from 1 in file order, and ends with the bad value. Places are named `world:`, `date:`, `resource N (id "x")`, `colonist N (id "x")` and `building N (id "x")`, with nothing extra for the top level. Example: `savegame.json: colonist 2 (id "c2"): "health" must be a whole number from 0 to 100, got 150`. Reading the file uses the same messages as `content.py` (D33), so change them in both or neither: `file not found`; `the file is not UTF-8 text; save it with UTF-8 encoding`; `could not read the file (<reason>)`; `invalid JSON at line L, column C: <reason>`; `Python can't read this JSON: it is nested too deeply` for a `RecursionError`; and `Python can't read this JSON: a number in it has more than N digits` for any other `ValueError` (only Python's digit limit raises one), with N from `sys.get_int_max_str_digits()` at the time. A newer save gives `unknown "format_version" 2 (expected 1)`. A bad value nested too deeply for `json.dumps` to write is shown as `{...}` if it is an object and `[...]` otherwise, so writing a message can never crash (D28). Messages are shown to the player as they are.
+**Messages:** every `SaveFileError` message starts with the file's path, then where the problem is, counting from 1 in file order, and ends with the bad value. Places are named `world:`, `date:`, `resource N (id "x")`, `colonist N (id "x")` and `building N (id "x")`, with nothing extra for the top level. Example: `savegame.json: colonist 2 (id "c2"): "health" must be a whole number from 0 to 100, got 150`. Reading the file uses the same messages as `content.py` (D33), so change them in both or neither: `file not found`; `the file is not UTF-8 text; save it with UTF-8 encoding`; `could not read the file (<reason>)`; `Python can't read this JSON: it is nested too deeply` for a `RecursionError`; and `Python can't read this JSON: a number in it has more than N digits` for any other `ValueError` (only Python's digit limit raises one), with N from `sys.get_int_max_str_digits()` at the time. Invalid JSON is the one read failure worded differently from `content`'s: `invalid JSON at line L, column C: <reason>`. A newer save gives `unknown "format_version" 2 (expected 1)`. A bad value nested too deeply for `json.dumps` to write is shown as `{...}` if it is an object and `[...]` otherwise, so writing a message can never crash (D28). Messages are shown to the player as they are.
 **Save format changes:** any change to the shape of the saved world (a new field on `World`, `Colonist` or `Building`) bumps `format_version`, and older versions are refused with the `unknown "format_version"` message until the "Save-file version upgrades" item (D25); breaking old saves during Phase 2 is accepted. New resources or building types in `data/` don't change the shape: `setup.fit_world` handles them.
 **Tests must cover:** a round trip returns an equal world; every `SaveFileError` case, including both "Python can't read this JSON" messages (the digit one under a limit the test sets, not the default); a deeply nested bad value in a field gives a `SaveFileError`, not a traceback (the depth found at run time); `save_world` refusing a value too deep to quote shows `[...]` or `{...}` (on Python 3.12 and 3.13 only this path reaches the guard); saving over an existing file; a failed save leaving the old file and no temporary file; `save_world` refusing a rule-breaking world; the file contains `format_version` 1; no dict, list or set at module level; `World`, `Date`, `Colonist` and `Building` built with keyword arguments. Use `tmp_path`.
 **Tests live in:** `tests/test_persistence_load_file.py` (reading the file, the top level, JSON Python can't read, the deep-value check and the module checks), `tests/test_persistence_load_world.py` (the fields inside "world") and `tests/test_persistence_save.py` (saving; 299 lines, so split it by topic before adding to it).
+**Next time this module is opened:** `persistence.py` is 297 lines, so the next addition (for example a new save field) needs a split first. A split adds a module, which is a contract and import-table change, so plan it in that item's contract.
+
+---
 
 ## setup.py
 
@@ -329,7 +340,7 @@ Making either one real changes the end-to-end result on purpose (D17).
 **Must not:** print, read files, keep state, or use randomness.
 **Tests must cover:** `new_world`: day 1, the given seed, resources from `start_amount` in content order, colonist ids and starting stats, an empty name list, ids past `c9`, no buildings when `content.buildings` is empty, counts and ids across two building types, a `start_count` of 0, ids past `b9`, buildings numbered afresh on every call. `fit_world`: an exact match (an equal world back), one missing resource (added at 0, at the end), several missing (content order), an unknown resource, an unknown building type, which mismatch is reported first, the input left untouched. Also: `engine` no longer has `new_world` or the `START_*` constants, and `setup` imports only `models` and no randomness.
 **Tests live in:** `tests/test_setup_new_world.py` and `tests/test_setup_fit_world.py`.
-**Next time this module is opened:** fold the `content_of` helper the two test files repeat into `tests/setup_helpers.py` (D29).
+**Next time this module is opened:** fold the `content_of` helper the two test files repeat into `tests/setup_helpers.py` (D29). The docstring names "setup.py (session 15)" and engine "Decided" lines that no longer exist, and `new_world`'s docstring restates every rule above; point both at this section.
 
 ---
 
@@ -373,7 +384,7 @@ Log
 
 **Tests must cover:** the whole screen; the header and season; resources, including one at 0 and one missing from `content`; the Buildings section with none, one type, two types with counts, and an unknown type shown by its id; living and dead colonists; every log line, and no Log section without log lines; a world with no colonists; every `parse_command` and `parse_yes_no` case; `HELP_TEXT` naming `e`, `s` and `q` as words; `show` and `ask` (including closed input) using pytest's `capsys` and `monkeypatch`.
 **Tests live in:** `tests/test_ui_render.py` (whole screen, header, resources, colonists, log; 300 lines, so split it before adding to it), `tests/test_ui_render_buildings.py` (the Buildings section), `tests/test_ui_yes_no.py` (`parse_yes_no`) and `tests/test_ui_commands.py` (`PROMPT`, `HELP_TEXT`, `parse_command`, `show`, `ask`).
-**Next time this module is opened:** fold the `_section` helper the two render test files repeat into `tests/ui_helpers.py` (D29).
+**Next time this module is opened:** fold the `_section` helper the two render test files repeat into `tests/ui_helpers.py` (D29). The docstring mentions points "decided before and in the ui session" and "(session 16)"; point it at this section.
 
 ---
 
@@ -413,19 +424,27 @@ Log
 The failed-save test doesn't predict the message, because a write error can name a temporary file with a random name: it wraps `save_world` in `__main__`'s namespace and compares the output with the message the real one raised. If `__main__` ever calls `persistence.save_world` instead of importing it by name, that wrapper must change.
 **Tests live in:** `tests/test_main_start.py` (constants, new game, the load prompt, fitting a loaded save, load and data errors, closed input, `main()`'s defaults) and `tests/test_main_loop.py` (ending the day, saving and failed saves, unknown commands, game over). Code they share (`Game`, `make_game`, `shown`, `PROMPT`, `END_DAY`) is in `tests/main_helpers.py`, which pytest doesn't collect; each test file has its own `game` fixture that calls `make_game` (D29).
 **Also check by hand:** run `python -m outpost`, press Enter five times, type `save`, type `quit`, run it again and load the save.
+**Next time this module is opened:** the docstring names the "(session 17)" block, which no longer exists; point it at this section.
 
 ---
 
 ## End-to-end test (tests/test_end_to_end.py)
 
-**Purpose:** prove the real pieces work together over 30 days, and catch any change in game behaviour.
-**Run:** load the real data with `load_content(Path(__file__).resolve().parent.parent / "data")`, start with `setup.new_world(content, 1, COLONIST_NAMES)` (`COLONIST_NAMES` imported from `outpost.__main__`), then call `engine.run_day(world, content, ())` 30 times, feeding each result's world into the next call. It keeps going after game over.
-**Record:** one entry per day run: `{"day": ..., "resources": {...}, "colonists": [{"id", "health", "hunger", "mood", "alive"}, ...], "log": [...], "game_over": ...}`. `"day"` is the world's `date.day` just before `run_day`, so 1 to 30. The other fields come from `result.world`, `log` from `result.log`, and `game_over` from `engine.is_game_over`. There is no buildings field: it arrives with the "Player orders" item, when the building list can change during a game.
-**Expected result:** `tests/expected/end_to_end_seed1.json`, a JSON list of the 30 entries, written as UTF-8 (real characters, not `\u` escapes) with 2-space indentation, LF line endings and a final newline. `tests/expected/.gitattributes` holds `*.json text eol=lf`. With the current data, the 30 days show food falling by 1 a day from 29 to 0, all three colonists at health 100, hunger 0 and mood 70, empty logs, and `game_over` false.
+**Purpose:** prove the real pieces work together over 60 days, and catch any change in game behaviour. (60 from session 22; until then 30.)
+**Run:** load the real data with `load_content(Path(__file__).resolve().parent.parent / "data")`, start with `setup.new_world(content, 1, COLONIST_NAMES)` (`COLONIST_NAMES` imported from `outpost.__main__`), then call `engine.run_day(world, content, ())` 60 times, feeding each result's world into the next call. It keeps going after game over.
+**Record:** one entry per day run: `{"day": ..., "resources": {...}, "colonists": [{"id", "health", "hunger", "mood", "alive"}, ...], "log": [...], "game_over": ...}`. `"day"` is the world's `date.day` just before `run_day`, so 1 to 60. The other fields come from `result.world`, `log` from `result.log`, and `game_over` from `engine.is_game_over`. There is no buildings field: it arrives with the "Player orders" item, when the building list can change during a game.
+**Expected result:** `tests/expected/end_to_end_seed1.json`, a JSON list of the 60 entries, written as UTF-8 (real characters, not `\u` escapes) with 2-space indentation, LF line endings and a final newline. `tests/expected/.gitattributes` holds `*.json text eol=lf`. With the current data (D35):
+- Days 1 to 30: food falls by 1 a day from 29 to 0; all three colonists stay at health 100, hunger 0 and mood 70; logs are empty.
+- Day 31: the first `Not enough food for everyone today.` The bay's 2 food feeds Ava and Ben, and Cleo (`c3`) goes without. That line repeats every day until day 44.
+- Cleo's hunger goes 20, 40, 60, 80, then stays at 100. From day 35 she is starving: health 90 and mood 65 that day, then 10 less health and 5 less mood each day.
+- Day 44: Cleo's health reaches 0 and `alive` becomes false; the log is the shortage line, then `Cleo has died of hunger.`
+- Days 45 to 60: Ava and Ben eat the bay's 2 food each day, so food ends every day at 0 and the logs are empty.
+- `game_over` is false throughout.
 **Compare:** the test compares the record with the file as data: same values, same JSON types (`1`, `1.0` and `true` differ) and same order, including resource order. Whitespace, line endings and a UTF-8 byte order mark in the file don't count. On a mismatch, the failure names the first day and field that differ (`day 2, field colonists[1].hunger: expected 10, got 25`).
 **Updating:** with the environment variable `OUTPOST_UPDATE_EXPECTED` set to `1` (surrounding spaces ignored), the test writes the file instead of comparing, creating `tests/expected/` if needed, and passes with a pytest warning saying the file was rewritten (D19). A missing file fails with the PowerShell, Command Prompt and bash commands that create it; a damaged one fails with the `git checkout` command that restores it. Every update is logged in LOG.md with the reason, in the same commit as the change that caused it (D17); never update it just to make a failure go away.
 **Must not:** read or write anything except `data/` and the expected file, or use `ui` or the console. (Nothing checks this; it is a rule for whoever changes the test.)
-**Tests:** the 30-day comparison; running the 30 days twice gives identical records; the record has exactly 30 entries; the exact bytes of a written file; the wording of the mismatch message.
+**(session 22) Sixty days:** change the run from 30 days to 60 and every place that says 30, then regenerate the saved result (D17), with the reason "the run now reaches the first shortage and a death". Only `tests/test_end_to_end.py` and the saved result change.
+**Tests:** the 60-day comparison; running the 60 days twice gives identical records; the record has exactly 60 entries; the exact bytes of a written file; the wording of the mismatch message.
 
 ---
 
@@ -438,14 +457,21 @@ The failed-save test doesn't predict the message, because a write error can name
 python tools/make_prompt.py -s content.py -s clock.py -f outpost/content.py -f "tests/test_content_*.py" --note-file note.txt
 ```
 
-- `-s NAME` (repeatable): a CONTRACTS.md section. It matches the one `## ` heading whose text, with backticks removed, starts with `NAME`, ignoring case (`-s end-to-end`, `-s __main__.py`). No match is an error that lists every heading; more than one is an error that lists the matching ones.
+- `-s NAME` (repeatable): a CONTRACTS.md section. It matches the one `## ` heading whose text, with backticks removed, starts with `NAME`, ignoring case (`-s end-to-end`, `-s __main__.py`). Only the start of a heading counts: `-s events.py` gives the events and economy section, and `-s economy` matches nothing. No match is an error that lists every heading; more than one is an error that lists the matching ones.
 - `-f PATH` (repeatable): a file to include whole, given relative to the root with `/` or `\` (a leading `./` or `.\` is fine); an absolute path or one containing `..` is an error. A pattern with `*` is expanded by the tool (PowerShell doesn't expand it) to the files it matches, skipping folders, in `sorted()` order of their paths (capitals before lowercase). A path or pattern that matches no file is an error. A file named more than once is included once, where it first appears.
 - `-n TEXT` or `--note-file PATH` (not both; the path is relative to the root): the session's closing instruction, added at the end. Optional; a blank note is left out.
 - `--root PATH`: the repo root (default: the folder above `tools/`), so tests can point it at a temporary folder.
 
-**Output:** `prompt.md` in the root, replaced on each run, in this order: `docs/PROJECT_BRIEF.md` and `docs/ARCHITECTURE.md` whole; the `models.py` and `tests/helpers.py` sections; the `-s` sections in the order given (each section once in the whole prompt, so naming one again, or naming one of those two, adds nothing); each `-f` file under a `### File: <path>` heading (relative to the root, with `/`) in a fenced block with no language tag, whose fence is at least three backticks and longer than any run of backticks in the file; then the note. A section runs from its heading up to, but not including, the next line that is exactly `---`, or to the end of the file. Parts are separated by a `---` line with a blank line either side. Trailing blank lines are trimmed from the docs, sections and note; files are shown exactly. Inputs are read as UTF-8, dropping a leading BOM and turning CRLF or CR into LF. The file is UTF-8 with LF line endings and no BOM. The tool prints `Included:`, one line per part, then `Wrote <path>: N lines`.
+**Output:** `prompt.md` in the root, replaced on each run, in this order: `docs/PROJECT_BRIEF.md` and `docs/ARCHITECTURE.md` whole; the `models.py` and `tests/helpers.py` sections; the `-s` sections in the order given (each section once in the whole prompt, so naming one again, or naming one of those two, adds nothing); each `-f` file under a `### File: <path>` heading (relative to the root, with `/`) in a fenced block with no language tag, whose fence is at least three backticks and longer than any run of backticks in the file; then the note. A section runs from its heading up to, but not including, the next line that is exactly `---`, the next line starting with `## ` (from session 21), or the end of the file, whichever comes first. Parts are separated by a `---` line with a blank line either side. Trailing blank lines are trimmed from the docs, sections and note; files are shown exactly. Inputs are read as UTF-8, dropping a leading BOM and turning CRLF or CR into LF. The file is UTF-8 with LF line endings and no BOM. The tool prints `Included:`, one line per part, then `Wrote <path>: N lines`.
 **Errors:** a missing doc, a bad `-s`, `-f` or `--note-file`, or a file that isn't UTF-8 prints `error: ...` to stderr and exits with status 1, writing nothing (an old `prompt.md` is left as it was). `-n` with `--note-file` is a usage error (status 2).
 **Imports:** the standard library only. Nothing in `outpost/` imports it, and it imports nothing from `outpost/`. `tools/` is not a package, so the tests load the tool from its path.
 **Must not:** change any file except `prompt.md`.
 **Tests must cover:** a section cut at its `---` and at the end of the file; heading matching (prefix, case, backticks, no match, two matches); the brief, architecture, models and helpers parts always first and in order; a section named twice included once; files whole, with patterns expanded and sorted and folders skipped; a file named twice included once, and a `\` path; errors for a missing file, a folder, an empty pattern, an absolute or `..` path, a missing doc or note file, and a file that isn't UTF-8, none of which write anything; a file containing backtick fences; the note last, optional, from `-n` or `--note-file`; UTF-8 and LF output with no BOM; nothing changed but `prompt.md`; the printed summary; the default root; the imports; running as a script. Tests use `--root` with small fake docs in `tmp_path`.
-**Tests live in:** `tests/test_make_prompt.py`.
+**Tests live in:** `tests/test_make_prompt.py` (299 lines, so session 21 splits it first).
+**(session 21) Fixes:**
+- A section also ends at the next line starting with `## ` (above), so a missing `---` can't pull the next section into a prompt.
+- The text of CONTRACTS.md above its first `## ` heading (the introduction and the labels) is added straight after `docs/ARCHITECTURE.md`, before the `models.py` section. Today no session ever sees it.
+- A file that exists but can't be read (no permission, locked by another program) is an `error: ...` with status 1 and nothing written, like the other errors, not a traceback.
+- `Part` and any other dataclass are built with keyword arguments, never by position (ARCHITECTURE.md). The note is trimmed of surrounding whitespace, as the code already does.
+- Split `tests/test_make_prompt.py` by topic into `tests/test_make_prompt_*.py`, with shared code in `tests/make_prompt_helpers.py` (D29), and list the files in "Tests live in".
+- **Tests must cover:** a section with no closing `---` stopping at the next `## ` heading; the introduction included in the right place, and left out when CONTRACTS.md has none; an unreadable file (simulated by making the read raise `PermissionError`) giving `error:` and writing nothing; no dataclass built by position (checked in the source with `ast`, as persistence's tests do).

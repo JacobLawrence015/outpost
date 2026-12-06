@@ -232,7 +232,13 @@ All three have the same signature as `people`: `propose(world: World, content: C
 **Raises:** `SaveFileError` for a missing file, invalid JSON, a missing or unknown `format_version`, or a missing or wrongly typed field. The message says which.
 **Must not:** leave a half-written save: write to a temporary file in the same folder, then replace the real file.
 **Tests must cover:** a round trip returns an equal world (`load_world` after `save_world` gives back the same world); every `SaveFileError` case; saving over an existing file; the file contains `format_version` 1. Use `tmp_path`.
-
+**Decided before the persistence session** (the contract was silent on these):
+- The keys in the file are the `World` field names: `seed`, `date` (`{"day": n}`), `resources`, `colonists` (each with `id`, `name`, `health`, `hunger`, `mood`, `alive`) and `buildings` (each with `id`, `type_id`). The file is written as UTF-8 with 2-space indentation and non-ASCII characters left as they are.
+- Loading is as strict as `content.py`. Only whole numbers count as numbers (`true`/`false` and `30.0` are not whole numbers, and `format_version` must be the whole number 1). A top level or `world` that isn't an object counts as wrongly typed. Extra fields are ignored. A UTF-8 byte order mark is allowed. Any other failure to read the file raises `SaveFileError`.
+- Loading also checks the rules the game depends on: `date.day` at least 1, resource amounts at least 0, colonist health, hunger and mood from 0 to 100, `alive` true or false, and colonist ids and building ids each unique. A broken rule raises `SaveFileError`. It can't check resource ids against `content`, because `persistence` only imports `models`.
+- Every `SaveFileError` message starts with the file's path, then where the problem is, counting from 1 in file order. Example: `savegame.json: colonist 2 (id "c2"): "health" must be a whole number from 0 to 100`. Invalid JSON gives the line and column. Messages are shown to the player as they are.
+- `save_world` raises `SaveFileError` if it can't write (for example when the folder doesn't exist; it does not create folders). A failed save leaves any existing save file untouched and leaves no temporary file behind.
+- `load_world` returns tuples (not lists) for `colonists` and `buildings`, and keeps `resources` in file order.
 ---
 
 ## ui.py

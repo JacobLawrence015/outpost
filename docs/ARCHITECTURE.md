@@ -85,6 +85,7 @@ No system imports another system. Nothing but `__main__` imports `engine`. If a 
 ## Testing conventions
 
 - One test file per module (`tests/test_<module>.py`). Run everything with `python -m pytest` from the repo root.
+- A test file that would pass about 300 lines may be split by topic as `tests/test_<module>_<topic>.py` (for example `tests/test_engine_apply_changes.py`).
 - Tests build worlds by hand with `tests/helpers.py`. They do not read the real `data/` files, except the tests for `content.py` and the end-to-end test.
 - Every system module's tests must check that it (a) does not modify the world it is given, (b) gives the same changes for the same world, content and seed, and (c) copes with a world that has no colonists.
 - End-to-end test (once `engine` exists): a seeded 30-day run compared with a saved result. If the result changes on purpose, update the saved result and say why in LOG.md.

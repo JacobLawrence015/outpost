@@ -4,7 +4,7 @@ Update this after every module. Paste it into a session when the AI needs to kno
 
 ## Status
 
-Phase 0 (setup) not started. Next up: module 1, `models.py`.
+Phase 0 (setup) in progress. Module 1 (`models.py`) done. Next up: module 2, `tests/helpers.py`.
 
 ## Roadmap
 
@@ -14,7 +14,7 @@ Tick a box only when the module's tests pass, the whole suite passes, and the wo
 - [ ] Repo, virtual environment, pytest, `.gitignore`, and the four docs committed
 
 ### Phase 1: Walking skeleton (the simplest working version of every piece)
-- [ ] 1. `models.py` and `tests/test_models.py`
+- [X] 1. `models.py` and `tests/test_models.py`
 - [ ] 2. `tests/helpers.py`
 - [ ] 3. `content.py`, `data/resources.json` and `tests/test_content.py`
 - [ ] 4. `clock.py` and `tests/test_clock.py`
@@ -49,7 +49,7 @@ One row per AI session. "Rounds" is how many times you pasted code or errors bac
 
 | # | Date | Module | Rounds | Tests | Lines | Notes |
 |---|------|--------|--------|-------|-------|-------|
-|   |      |        |        |       |       |       |
+| 1 | 2026-10-26 | models.py | 0 | 98 | 143 + 295 tests | Shared types and errors per CONTRACTS.md. Tests pin every field's name, order, type and default, plus equality, frozenness, data-only and the error hierarchy. |
 
 ## Decisions
 
@@ -64,8 +64,8 @@ Record every time the method struggled: a contract drifted from the code, the AI
 
 | Date | Size (modules / lines) | What happened | What fixed it |
 |------|------------------------|---------------|---------------|
-|      |                        |               |               |
-
+| 2026-10-26 | 1 module / 438 lines | tests/test_models.py is 295 lines, so adding BuildingDef and EventDef will push it past the ~300-line rule. | Not yet fixed. That session must choose between longer test files and splitting the models tests. |
+| 2026-10-26 | 1 module / 438 lines | Facts other modules need (resources dicts are mutable, deepcopy snapshots, list vs tuple) were only in the chat. | Added a "Notes for modules that use these types" block to the models.py section of CONTRACTS.md. |
 ## Size checkpoints
 
 | Checkpoint | Date reached | Modules | Code lines | Tests | What changed at this size |

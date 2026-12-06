@@ -16,7 +16,7 @@ I'm building "Outpost", a text-based colony simulation in Python, one small modu
 
 ## This session
 
-My setup: Python version ___, operating system ___.
+My setup: Python version 3.15.2, operating system Windows.
 
 Build: `<module>.py` and `tests/test_<module>.py`
 

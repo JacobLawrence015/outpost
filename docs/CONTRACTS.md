@@ -10,7 +10,9 @@ Labels: **v1** is what the walking skeleton needs. **Stub** means v1 returns an 
 
 Data only, with no logic beyond what dataclasses give for free. All types are frozen dataclasses. Collections inside them are tuples, except the `resources` mappings, which are dicts that must be treated as read-only.
 
+
 ### Time
+
 
 ```python
 @dataclass(frozen=True)
@@ -106,6 +108,13 @@ Later: `BuildingDef` and `EventDef`, with `Content.buildings` and `Content.event
 ### Errors
 
 `OutpostError(Exception)` is the base class. Subclasses: `ContentError`, `ChangeError`, `OrderError`, `SaveFileError`.
+
+### Notes for modules that use these types
+
+- `resources` dicts are the only mutable part. Never write into one; to change amounts, build a new dict (`dict(world.resources)`), because `dataclasses.replace` keeps the same dict object.
+- A test that checks a system "does not modify the world" must snapshot with `copy.deepcopy(world)` before calling `propose`, then compare. `before = world` compares the world with itself and always passes.
+- Types aren't checked at runtime. A list where a tuple belongs is accepted but compares unequal to the tuple version, so code that builds these types from JSON must turn lists into tuples.
+- `World`, `Content` and `DayResult` can't be hashed (they hold dicts), so don't use them as dict keys or in sets.
 
 **Tests must cover:** each type can be built and compared for equality; assigning to a field raises `dataclasses.FrozenInstanceError`; each error class is a subclass of `OutpostError`.
 
@@ -217,6 +226,7 @@ All three have the same signature as `people`: `propose(world: World, content: C
 - `parse_command(text: str) -> Order | None`: case-insensitive, ignoring surrounding spaces. Empty, `e`, `end` or `end_day` gives `Order("end_day")`; `s` or `save` gives `Order("save")`; `q` or `quit` gives `Order("quit")`; anything else gives `None`.
 - `show(text: str) -> None`: prints the text.
 - `ask(prompt: str) -> str`: reads a line of input.
+
 
 **Tests must cover:** `render` includes the day, season, each resource, each living colonist's numbers, "dead" for dead colonists, and every log line; `render` with no colonists and no log; every `parse_command` case; `show` and `ask` using pytest's `capsys` and `monkeypatch`.
 

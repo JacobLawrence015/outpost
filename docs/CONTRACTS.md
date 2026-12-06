@@ -270,6 +270,9 @@ All three have the same signature as `people`: `propose(world: World, content: C
 - `new_world` takes resource ids from the `content.resources` keys and trusts `content` to have checked the amounts. Ids carry on `c10`, `c11`, ...; duplicate names are allowed.
 - `ChangeError` and `OrderError` messages give the position in the list (`index 2`) and, for a change, its `source`.
 - `is_game_over` looks only at each colonist's `alive` flag, never at health: a colonist at health 0 who is still marked alive keeps the game going.
+- When a system's changes raise, `run_day` stops there: no later system's `propose` is called (session 12).
+- Within `run_day`, a `ChangeError`'s index is the change's position in the failing system's own list (the list handed to `apply_changes`), not in the whole day's `applied`; its `source` names the system (session 12).
+- "A result below 0 raises" applies even to a resource that was already below 0, which only a hand-made world can have: any change that leaves it below 0 raises. `apply_changes` checks changes, not the world, so a negative amount no change touches is left alone (session 12).
 
 **(session 12) The sequential day and resource overdraw:**
 - `run_day` runs the systems one after another (ARCHITECTURE.md, "One day, step by step"). Each system's `propose` gets the world as the systems before it left it, and its changes are applied before the next system runs. The random generators don't change: each is still made from the start-of-day date and the system's module name (D3, D8).

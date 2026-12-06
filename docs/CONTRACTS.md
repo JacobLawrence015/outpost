@@ -188,7 +188,7 @@ Later: `BuildingDef` and `EventDef`, with `Content.buildings` and `Content.event
 
 All three have the same signature as `people`: `propose(world: World, content: Content, rng: random.Random) -> list[Change]`.
 
-**v1 (stub):** each returns `[]` for any world. Tests: an empty list for a default world and for a world with no colonists.
+**v1 (stub):** each returns a new empty list on every call, for any world. Each has its own test file (`tests/test_events.py`, `tests/test_buildings.py`, `tests/test_economy.py`). Tests: an empty list for a default world and for a world with no colonists, a different list object on each call, and the standard system checks in ARCHITECTURE.md.
 
 **Later:**
 - `events`: reads `content.events` and picks events with `rng`. Returns each event's effects as changes, plus a `log` change with the event text.

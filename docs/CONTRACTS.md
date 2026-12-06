@@ -129,6 +129,7 @@ Later: `BuildingDef` and `EventDef`, with `Content.buildings` and `Content.event
 
 **Rule:** helpers build values by hand and never read files.
 
+**Use:** import with `from tests.helpers import make_colonist, make_content, make_world`. In `make_world`, `None` means the default; `resources={}` gives no resources and `colonists=()` gives no colonists. Lists become tuples and `resources` is copied.
 ---
 
 ## content.py

@@ -4,7 +4,7 @@ I'm building "Outpost", a text-based colony simulation in Python, one small modu
 
 ## How we work
 
-1. I'll paste this brief, ARCHITECTURE.md, the `models.py` section of CONTRACTS.md, and the section for ONE module (plus the sections of any module it imports).
+1. I'll paste this brief, ARCHITECTURE.md, the `models.py`and 'tests/helpers.py' section of CONTRACTS.md, and the section for ONE module (plus the sections of any module it imports).
 2. Write only that module and its tests. Don't touch other files. If a contract is unclear, wrong or missing something, stop and tell me what to change in CONTRACTS.md. Don't guess silently.
 3. Before the code, list in a few bullets any assumptions you made where the contract was silent.
 4. Give complete files, not fragments. One code block per file, with the file path as a comment on the first line.
@@ -25,7 +25,7 @@ Contract: (pasted below)
 ## Checklist for me (the human)
 
 - [ ] New chat for each module
-- [ ] Pasted: this brief, ARCHITECTURE.md, the `models.py` section, the module's section
+- [ ] Pasted: this brief, ARCHITECTURE.md, the `models.py`and 'tests/helpers.py' section, the module's section
 - [ ] Saved each file at the path the AI gave
 - [ ] `python -m pytest` passes for the whole suite, not just the new tests
 - [ ] `git commit`

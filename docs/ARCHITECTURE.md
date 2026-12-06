@@ -30,7 +30,8 @@ outpost-project/         repo root
     persistence.py       save and load
     ui.py                text screens, command parsing, and the only print/input
   tests/                 test files per module (split by topic when long), helpers.py,
-                         test_end_to_end.py, and expected/ (the end-to-end saved result)
+                         main_helpers.py (shared by the __main__ tests), test_end_to_end.py,
+                         and expected/ (the end-to-end saved result)
 ```
 
 Run the game with `python -m outpost` and the tests with `python -m pytest`, both from the repo root.
@@ -94,6 +95,7 @@ No system imports another system. Nothing but `__main__` imports `engine`. If a 
 - Tests build worlds by hand with `tests/helpers.py`. They do not read the real `data/` files, except the tests for `content.py` and the end-to-end test.
 - Every system module's tests must check that it (a) does not modify the world it is given, (b) gives the same changes for the same world, content and seed, and (c) copes with a world that has no colonists.
 - End-to-end test (once `engine` exists): a seeded 30-day run compared with a saved result. If the result changes on purpose, update the saved result and say why in LOG.md.
+- Code shared by a module's split test files goes in `tests/<module>_helpers.py` (not collected by pytest), never in another test file (D29).
 
 ## Changing a contract
 

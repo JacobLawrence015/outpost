@@ -1,10 +1,11 @@
 # outpost/__main__.py
 """Composition root: wires the modules together and runs the game loop.
 
-Implements the "__main__.py" section of CONTRACTS.md. Holds no game rules:
-content loads the data, engine builds the world and runs each day,
-persistence saves and loads, and ui does all the printing and reading. This
-file only decides what happens in what order.
+Implements the "__main__.py" section of CONTRACTS.md, including its
+"(session 17)" block. Holds no game rules: content loads the data, setup
+builds a new game's world or fits a loaded one to the data, engine runs each
+day, persistence saves and loads, and ui does all the printing and reading.
+This file only decides what happens in what order.
 
 Run the game with `python -m outpost` from the repo root.
 """
@@ -13,10 +14,9 @@ import random
 import sys
 from pathlib import Path
 
-from outpost import engine, ui
-from outpost import setup
+from outpost import engine, setup, ui
 from outpost.content import load_content
-from outpost.models import Content, Order, OutpostError, World
+from outpost.models import Content, Order, OutpostError, SaveFileError, World
 from outpost.persistence import load_world, save_world
 
 DATA_DIR = Path("data")
@@ -48,9 +48,13 @@ def main(
 
 
 def _first_world(content: Content, save_path: Path, seed: int | None) -> World:
-    """Load the save if there is one and the player answers y; else start a new game."""
-    if save_path.exists() and ui.ask(LOAD_PROMPT).strip().lower() == "y":
-        return load_world(save_path)
+    """Load the save if there is one and the player says yes; else start a new game.
+
+    A loaded world is fitted to the data at once, so a SaveFileError from
+    fit_world ends the run just like one from load_world.
+    """
+    if save_path.exists() and ui.parse_yes_no(ui.ask(LOAD_PROMPT)):
+        return setup.fit_world(load_world(save_path), content)
     if seed is None:
         seed = random.randrange(_SEED_LIMIT)
     return setup.new_world(content, seed, COLONIST_NAMES)
@@ -81,12 +85,25 @@ def _ask_until_the_day_ends(world: World, save_path: Path) -> Order | None:
             case Order(kind="end_day") as order:
                 return order
             case Order(kind="save"):
-                save_world(world, save_path)
-                ui.show(SAVED_TEXT)
+                _save(world, save_path)
             case Order(kind="quit"):
                 return None
             case _:  # None (unknown command), or an order kind v1 doesn't use
                 ui.show(ui.HELP_TEXT)
+
+
+def _save(world: World, save_path: Path) -> None:
+    """Save the world and say so, or show why the save failed; either way, play on.
+
+    Only a SaveFileError is caught. A ValueError means the world breaks the
+    game's rules, which is a bug in our own code, so it is left to end the run.
+    """
+    try:
+        save_world(world, save_path)
+    except SaveFileError as error:
+        ui.show(str(error))
+    else:
+        ui.show(SAVED_TEXT)
 
 
 if __name__ == "__main__":

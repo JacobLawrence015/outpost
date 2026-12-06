@@ -433,9 +433,9 @@ Log
 **Decided before the main session:**
 - A save that fails to load (`SaveFileError`) ends the run with its message. It is never silently replaced by a new game, so the player decides what to do with the file.
 - `save_path` is in the working directory in v1, which exists, so nothing creates folders. If `SAVE_PATH` ever moves into a subfolder, `__main__` must create it.
-- A loaded world isn't checked against `content` (for example its resource ids). That is a Phase 2 item (see the roadmap).
+- A loaded world isn't checked against `content` (for example its resource ids). (Until session 17: `setup.fit_world` now does this straight after loading.)
 - Closed input needs no special code: `ui.ask` returns `"quit"`, which answers the load prompt as "not y" and then quits.
-**Tests (scripted input):** `tests/test_main.py`, split by topic if it would pass ~300 lines. Tests call `main(data_dir=..., save_path=..., seed=1)` with `tmp_path` and a hand-written `resources.json` (food, 30), replace `input` with `monkeypatch`, and read the output with `capsys`. They cover:
+**Tests (scripted input):** `tests/test_main.py` until session 17, now split (see "Tests live in" under "Decided in session 17"). Tests call `main(data_dir=..., save_path=..., seed=1)` with `tmp_path` and a hand-written `resources.json` (food, 30), replace `input` with `monkeypatch`, and read the output with `capsys`. They cover:
 - a new game then quit: no load prompt without a save file, day 1 shown, exit code 0;
 - one `end_day` then quit: day 2 shown, and the day's log lines appear on the next screen;
 - `save` then `quit`: the file exists, loads, and its seed is the one passed in;
@@ -459,6 +459,11 @@ Log
 - `save`: a `SaveFileError` from `save_world` is caught around the save command only. Show its message and carry on; the screen is not drawn again and the game is not lost. (Before this, a failed save ended the game.)
 - Split `tests/test_main.py` by topic (starting and loading; the command loop), since it is near 300 lines.
 - **Tests must cover:** `yes` loads; a save missing a resource the data has loads with it at 0; a save with a resource the data doesn't have ends with exit code 1 and the message; a failed save (its folder missing) shows the message and the game carries on to a later `q`.
+**Decided in session 17:**
+- A failed save's message is shown as `save_world` raised it, with nothing added: no `SAVED_TEXT`, and the screen isn't drawn again. Only `SaveFileError` is caught, and only around `save_world`; the `ValueError` for a world that breaks the rules still ends the run (v1 step 4), and a test checks it.
+- A save that `fit_world` refuses is left as it is, like one that fails to load, so the player decides what to do with it.
+- The failed-save test doesn't predict the message: it wraps `save_world` in `__main__`'s namespace and compares the output with the message the real one raised, because a write error can name a temporary file with a random name. If `__main__` ever calls `persistence.save_world` instead of importing it by name, that wrapper must change.
+- **Tests live in:** `tests/test_main_start.py` (constants, new game, the load prompt, fitting a loaded save, load and data errors, closed input, `main()`'s defaults) and `tests/test_main_loop.py` (ending the day, saving and failed saves, unknown commands, game over). Code they share (`Game`, `make_game`, `shown`, `PROMPT`, `END_DAY`) is in `tests/main_helpers.py`, which pytest doesn't collect; each test file has its own `game` fixture that calls `make_game`.
 
 ---
 

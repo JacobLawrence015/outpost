@@ -101,26 +101,20 @@ def test_apply_changes_keeps_the_date_seed_and_buildings() -> None:
     assert after.buildings == (farm,)
 
 
-def test_changes_apply_one_at_a_time_with_clamping_in_between() -> None:
+def test_changes_apply_one_at_a_time() -> None:
     world = make_world(resources={"food": 1}, colonists=[make_colonist(hunger=10)])
     changes = (  # a tuple works as well as a list
-        resource_change("food", -5),  # 1 - 5 is clamped to 0
-        resource_change("food", 3),  # then 0 + 3 = 3 (adding first would give 0)
+        resource_change("food", 3),  # 1 + 3 = 4
+        resource_change("food", -4),  # then 4 - 4 = 0 (taking 4 first would raise)
         colonist_change("c1", "hunger", -30),  # 10 - 30 is clamped to 0
         colonist_change("c1", "hunger", 20),  # then 0 + 20 = 20 (not 0)
     )
     after = engine.apply_changes(world, changes)
-    assert after.resources == {"food": 3}
+    assert after.resources == {"food": 0}
     assert after.colonists[0].hunger == 20
 
 
 # --- Clamping -------------------------------------------------------------------
-
-
-def test_resource_is_clamped_at_0() -> None:
-    world = make_world(resources={"food": 3})
-    after = engine.apply_changes(world, [resource_change("food", -10)])
-    assert after.resources == {"food": 0}
 
 
 def test_resource_has_no_upper_limit() -> None:
@@ -142,6 +136,34 @@ def test_colonist_stat_is_clamped_at_0(field: str) -> None:
     after = engine.apply_changes(world, [colonist_change("c1", field, -20)])
     assert getattr(after.colonists[0], field) == 0
     assert after.colonists[0].alive  # only health can kill
+
+
+# --- A resource can't go below 0 ------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "start, amount",
+    [(3, -4), (3, -50), (0, -1)],
+    ids=["just-below-0", "far-below-0", "from-0"],
+)
+def test_taking_a_resource_below_0_raises(start: int, amount: int) -> None:
+    world = make_world(resources={"food": start})
+    with pytest.raises(ChangeError, match="'food' below 0"):
+        engine.apply_changes(world, [resource_change("food", amount)])
+
+
+@pytest.mark.parametrize("start, amount", [(3, -3), (0, 0)], ids=["to-0", "stays-0"])
+def test_a_resource_can_land_exactly_on_0(start: int, amount: int) -> None:
+    world = make_world(resources={"food": start})
+    after = engine.apply_changes(world, [resource_change("food", amount)])
+    assert after.resources == {"food": 0}
+
+
+def test_going_below_0_is_judged_after_the_changes_before_it() -> None:
+    world = make_world(resources={"food": 1})
+    changes = [resource_change("food", -1), resource_change("food", -1)]
+    with pytest.raises(ChangeError, match="index 1"):  # the first one is fine
+        engine.apply_changes(world, changes)
 
 
 # --- Death ----------------------------------------------------------------------
@@ -203,13 +225,14 @@ def test_a_death_does_not_stop_other_changes() -> None:
 
 # --- ChangeError ----------------------------------------------------------------
 
-# Each bad change, applied to a world with food and colonist c1, and a phrase
-# its error message must contain.
+# Each bad change, applied to a world with 30 food and colonist c1, and a
+# phrase its error message must contain.
 BAD_CHANGES = {
     "unknown-kind": (change("teleport", "c1"), "unknown kind"),
     "unknown-resource": (resource_change("gold", 5), "unknown resource id"),
     "c1-as-resource": (resource_change("c1", 5), "unknown resource id"),
     "resource-with-field": (resource_change("food", 5, "amount"), "takes field ''"),
+    "resource-below-0": (resource_change("food", -31), "below 0"),
     "unknown-colonist": (colonist_change("c9", "health", -5), "unknown colonist id"),
     "food-as-colonist": (colonist_change("food", "health", -5), "unknown colonist"),
     "unknown-field": (colonist_change("c1", "strength", 5), "unknown field"),
@@ -243,15 +266,22 @@ def test_bad_change_to_a_dead_colonist_still_raises() -> None:
         engine.apply_changes(world, [colonist_change("c1", "strength", 1)])
 
 
-def test_change_error_says_which_change_and_which_system() -> None:
-    bad = change("adjust_colonist", "c9", "hunger", -30, "Zed ate", source="people")
-    changes = [change("log"), resource_change("food", -1), bad]
+@pytest.mark.parametrize(
+    "bad",
+    [
+        change("adjust_colonist", "c9", "hunger", -30, "Zed ate", source="people"),
+        change("adjust_resource", "food", amount=-30, source="buildings"),
+    ],
+    ids=["unknown-colonist", "resource-below-0"],
+)
+def test_change_error_says_which_change_and_which_system(bad: Change) -> None:
+    changes = [change("log"), resource_change("food", -1), bad]  # 29 food left
     with pytest.raises(ChangeError) as caught:
         engine.apply_changes(make_world(colonists=[make_colonist()]), changes)
     message = str(caught.value)
     assert "index 2" in message
-    assert "'people'" in message
-    assert "'c9'" in message
+    assert repr(bad.source) in message  # 'people' or 'buildings'
+    assert repr(bad.target) in message  # 'c9' or 'food'
 
 
 def test_change_error_leaves_the_input_world_untouched() -> None:

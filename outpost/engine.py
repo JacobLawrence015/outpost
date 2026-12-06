@@ -1,33 +1,9 @@
 # outpost/engine.py
 """Engine: start a new game, run one day, apply changes, check for game over.
 
-Implements the "engine.py" section of CONTRACTS.md, and the steps in
-"One day, step by step" in ARCHITECTURE.md.
-
-The engine is the only code that makes a new World from an old one. Systems
-propose Change objects; apply_changes checks each one against the change
-table in the models.py section of CONTRACTS.md and applies it. Nothing here
-modifies its inputs, prints, reads files or keeps state between calls.
-
-Decided here where the contract is silent:
-- DayResult.applied lists every change handed to apply_changes, in order,
-  including log changes, changes clamped to no effect, and changes skipped
-  because their colonist was already dead.
-- Every column of the change table is checked: an adjust_resource change
-  must have field "", and a log change target "", field "" and amount 0.
-  A bad change raises ChangeError even when its colonist is dead.
-- "Unknown resource id" means not in world.resources, so apply_changes can
-  never add a resource.
-- A colonist dies when a health change leaves their health at 0.
-- Each system's random generator is seeded with the system's module name
-  ("events", "buildings", "people", "economy"). Renaming one changes every
-  random outcome for that system, so treat it as a contract change.
-- Only an order's kind is checked. Several end_day orders still run one
-  day, and target and args on end_day are ignored.
-- is_game_over looks only at each colonist's alive flag, never at health,
-  so a colonist at health 0 who is still marked alive keeps the game going.
-
-Imports models, clock and the four system modules.
+Implements the "engine.py" section of CONTRACTS.md, decisions included, and
+"One day, step by step" in ARCHITECTURE.md. apply_changes enforces the
+change table in the models.py section.
 """
 
 import random
@@ -113,13 +89,13 @@ def make_rng(seed: int, day: int, system_name: str) -> random.Random:
 def apply_changes(world: World, changes: Sequence[Change]) -> World:
     """Return a new world with the changes applied one at a time, in order.
 
-    The rules are the change table in CONTRACTS.md: a resource is clamped at
-    0; a colonist's health, hunger and mood are clamped to 0-100; a colonist
-    whose health reaches 0 dies; changes to a dead colonist are skipped; a
-    log change leaves the world as it is. The date does not move.
+    The rules are the change table in the models.py section of CONTRACTS.md.
+    Each change is checked against the world the changes before it left, so
+    whether a resource would go below 0 depends on their order. The date
+    does not move, and the input world is never modified.
 
-    Raises ChangeError for a change that breaks the table, naming its index
-    in `changes` and its source. The input world is never modified.
+    Raises ChangeError for the first change that breaks the table, naming
+    its index in `changes` and its source.
     """
     resources = dict(world.resources)  # a new dict: never write into world's
     colonists = list(world.colonists)
@@ -128,7 +104,7 @@ def apply_changes(world: World, changes: Sequence[Change]) -> World:
     for index, change in enumerate(changes):
         if change.kind == "adjust_resource":
             _check_resource_change(index, change, resources)
-            resources[change.target] = max(0, resources[change.target] + change.amount)
+            resources[change.target] += change.amount
         elif change.kind == "adjust_colonist":
             _check_colonist_change(index, change, position_of)
             i = position_of[change.target]
@@ -144,33 +120,32 @@ def apply_changes(world: World, changes: Sequence[Change]) -> World:
 def run_day(world: World, content: Content, orders: Sequence[Order]) -> DayResult:
     """Run one day: the steps in "One day, step by step" in ARCHITECTURE.md.
 
-    Every system sees the same start-of-day world and gets its own random
-    generator. Their changes are joined in system order and applied, then
-    the date moves on by one day. The input world is never modified.
-
-    Raises OrderError for any order other than end_day, before any system
-    runs (no orders at all counts as end_day), and ChangeError from
-    apply_changes.
+    Raises what the engine.py section of CONTRACTS.md lists. A ChangeError
+    ends the day where it happens: no later system runs and no world is
+    returned. The input world is never modified.
     """
-    # 1. Check the orders.
+    # 1. Check the orders, before any system runs.
     _check_orders(orders)
 
-    # 2-4. Each system proposes from the start-of-day world with its own
-    # generator; the changes are joined in system order and applied.
-    changes: list[Change] = []
+    # 2. Each system plans from the world the systems before it left, and its
+    # changes are applied before the next one runs. Its generator still comes
+    # from the start-of-day seed and date, so it is made from `world`.
+    current = world
+    applied: list[Change] = []
     for system_name, system in _SYSTEMS:
         rng = make_rng(world.seed, world.date.day, system_name)
-        changes.extend(system.propose(world, content, rng))
-    changed = apply_changes(world, changes)
+        changes = tuple(system.propose(current, content, rng))
+        current = apply_changes(current, changes)
+        applied.extend(changes)
 
-    # 5. Move the date on.
-    next_world = replace(changed, date=next_date(world.date))
+    # 3. Move the date on.
+    next_world = replace(current, date=next_date(world.date))
 
-    # 6. Report what happened.
+    # 4. Report every change handed to apply_changes, and the log lines.
     return DayResult(
         world=next_world,
-        applied=tuple(changes),
-        log=tuple(change.reason for change in changes if change.kind == "log"),
+        applied=tuple(applied),
+        log=tuple(change.reason for change in applied if change.kind == "log"),
     )
 
 
@@ -201,12 +176,23 @@ def _check_orders(orders: Sequence[Order]) -> None:
 def _check_resource_change(
     index: int, change: Change, resources: dict[str, int]
 ) -> None:
-    """Raise ChangeError unless this adjust_resource change fits the table."""
+    """Raise ChangeError unless this adjust_resource change fits the table.
+
+    `resources` holds the amounts the changes before this one left.
+    """
     if change.target not in resources:
         raise _change_error(index, change, f"unknown resource id {change.target!r}")
     if change.field != "":
         raise _change_error(
             index, change, f"adjust_resource takes field '', got {change.field!r}"
+        )
+    before = resources[change.target]
+    after = before + change.amount
+    if after < 0:
+        raise _change_error(
+            index,
+            change,
+            f"it would take {change.target!r} below 0 (from {before} to {after})",
         )
 
 

@@ -1,8 +1,8 @@
 # tests/test_engine_systems.py
 """Tests for how engine.run_day calls the systems, and for engine.make_rng.
 
-Part of the tests for the "engine.py" section of CONTRACTS.md: steps 1-4
-and 6 of "One day, step by step" in ARCHITECTURE.md.
+Part of the tests for the "engine.py" section of CONTRACTS.md: steps 1, 2
+and 4 of "One day, step by step" in ARCHITECTURE.md.
 
 These tests swap the four systems' propose functions for fakes (with
 pytest's monkeypatch fixture), so they test the engine's wiring whatever the
@@ -44,9 +44,10 @@ def fake_systems(
 ) -> list[dict[str, Any]]:
     """Swap every system's propose for a fake; return the record of its calls.
 
-    Each fake records its system's name, a deep copy of the world it was
-    given, the content, and the first number from its rng. It returns a new
-    list of the changes passed here under its system's name (none if absent).
+    Each fake records its system's name, the world it was given ("given"), a
+    deep copy of that world made during the call ("world"), the content, and
+    the first number from its rng. It returns a new list of the changes
+    passed here under its system's name (none if absent).
     """
     calls: list[dict[str, Any]] = []
 
@@ -55,6 +56,7 @@ def fake_systems(
             calls.append(
                 {
                     "system": name,
+                    "given": world,
                     "world": copy.deepcopy(world),
                     "content": content,
                     "draw": rng.random(),
@@ -135,25 +137,60 @@ def test_systems_run_in_the_contract_order(monkeypatch: pytest.MonkeyPatch) -> N
     assert [call["system"] for call in calls] == SYSTEM_ORDER
 
 
-def test_every_system_sees_the_start_of_day_world_and_the_content(
+def test_a_later_system_sees_the_changes_of_the_systems_before_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    calls = fakes_that_use_food_and_log(monkeypatch)
-    world = make_world(resources={"food": 30})
+    rockfall = [
+        change("adjust_colonist", "c1", "health", -100, source="events"),
+        change("adjust_resource", "food", amount=-5, source="events"),
+        change("log", reason="A rockfall.", source="events"),
+    ]
+    upkeep = [change("adjust_resource", "food", amount=-10, source="buildings")]
+    calls = fake_systems(monkeypatch, events=rockfall, buildings=upkeep)
+    ava = make_colonist(id="c1", name="Ava")
+    ben = make_colonist(id="c2", name="Ben")
+    world = make_world(resources={"food": 30}, colonists=[ava, ben])
     content = make_content()
     start = copy.deepcopy(world)
     result = engine.run_day(world, content, [])
-    assert len(calls) == 4
+    dead_ava = replace(ava, health=0, alive=False)
+    after_events = replace(start, resources={"food": 25}, colonists=(dead_ava, ben))
+    after_buildings = replace(after_events, resources={"food": 15})
+    assert [(call["system"], call["world"]) for call in calls] == [
+        ("events", start),
+        ("buildings", after_events),  # Ava is dead and 5 food is gone
+        ("people", after_buildings),  # and the upkeep has used 10 more
+        ("economy", after_buildings),  # people proposed nothing
+    ]
     for call in calls:
-        assert call["world"] == start, call["system"]  # no other system's changes
         assert call["content"] == content, call["system"]
-    assert result.world.resources == {"food": 26}  # every system's changes applied
+    assert result.world.resources == {"food": 15}
+    assert result.world.colonists == (dead_ava, ben)
+
+
+def test_an_earlier_system_does_not_see_a_later_ones_changes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    trade = [
+        change("adjust_resource", "food", amount=-12, source="economy"),
+        change("adjust_colonist", "c1", "mood", 20, source="economy"),
+    ]
+    calls = fake_systems(monkeypatch, economy=trade)
+    world = make_world(resources={"food": 30}, colonists=[make_colonist(mood=50)])
+    start = copy.deepcopy(world)
+    result = engine.run_day(world, make_content(), [])
+    assert [call["system"] for call in calls] == SYSTEM_ORDER
+    for call in calls[:3]:  # events, buildings and people
+        assert call["world"] == start, call["system"]  # not while it ran,
+        assert call["given"] == start, call["system"]  # nor in the world it kept
+    assert result.world.resources == {"food": 18}  # economy's changes did apply
+    assert result.world.colonists[0].mood == 70
 
 
 def test_each_system_gets_its_own_generator_for_the_start_of_day(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    calls = fake_systems(monkeypatch)
+    calls = fakes_that_use_food_and_log(monkeypatch)  # the world changes in between
     engine.run_day(make_world(seed=42, day=7), make_content(), [])
     assert len(calls) == 4
     for call in calls:
@@ -195,3 +232,28 @@ def test_change_error_from_a_system_reaches_the_caller(
         engine.run_day(make_world(), make_content(), [])
     assert "'events'" in str(caught.value)
     assert "'gold'" in str(caught.value)
+
+
+@pytest.mark.parametrize("failing", SYSTEM_ORDER[1:])
+def test_a_failure_in_a_later_system_gives_no_partial_result(
+    monkeypatch: pytest.MonkeyPatch, failing: str
+) -> None:
+    earlier = SYSTEM_ORDER[: SYSTEM_ORDER.index(failing)]
+    proposals = {
+        name: [change("adjust_resource", "food", amount=-1, source=name)]
+        for name in earlier
+    }
+    # 30 food would have been there at the start of the day, but not by now.
+    proposals[failing] = [change("adjust_resource", "food", amount=-30, source=failing)]
+    calls = fake_systems(monkeypatch, **proposals)
+    world = make_world(resources={"food": 30})
+    before = copy.deepcopy(world)
+    with pytest.raises(ChangeError, match="below 0") as caught:
+        engine.run_day(world, make_content(), [])
+    assert f"'{failing}'" in str(caught.value)
+    # The systems before it ran and their changes were applied ...
+    assert [call["system"] for call in calls] == [*earlier, failing]
+    assert calls[-1]["world"].resources == {"food": 30 - len(earlier)}
+    # ... but the day ends there: no later system runs, no world comes back,
+    # and the input world is untouched.
+    assert world == before

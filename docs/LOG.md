@@ -4,7 +4,7 @@ Update this after every module. Paste it into a session when the AI needs to kno
 
 ## Status
 
-Phase 1 (walking skeleton) done. Modules 1 (models.py), 2 (tests/helpers.py), 3 (content.py), 4 (clock.py), 5 (people.py), 6 (the events.py, buildings.py and economy.py stubs), 7 (engine.py), 8 (persistence.py), 9 (ui.py), 9b (engine.is_game_over), 10 (__main__.py) and 11 (the end-to-end test) done. The game is playable, and any change to its behaviour now fails tests/test_end_to_end.py until the saved result is updated and the reason logged. Next up: Phase 2, starting with the contract change for buildings and production.
+Phase 1 (walking skeleton) done. Modules 1 (models.py), 2 (tests/helpers.py), 3 (content.py), 4 (clock.py), 5 (people.py), 6 (the events.py, buildings.py and economy.py stubs), 7 (engine.py), 8 (persistence.py), 9 (ui.py), 9b (engine.is_game_over), 10 (__main__.py) and 11 (the end-to-end test) done. The game is playable, and any change to its behaviour now fails tests/test_end_to_end.py until the saved result is updated and the reason logged. A review at the end of Phase 1 (2026-11-02) led to decisions D20 to D27 and a seven-session plan for buildings. Next up: session 12, the sequential day in engine.py.
 
 ## Roadmap
 
@@ -20,19 +20,36 @@ Tick a box only when the module's tests pass, the whole suite passes, and the wo
 - [x] 4. `clock.py` and `tests/test_clock.py`
 - [x] 5. `people.py` and `tests/test_people.py`
 - [x] 6. `events.py`, `buildings.py` and `economy.py` as stubs, with tests (one short session)
-- [x] 7. `engine.py` (including `new_world`) and `tests/test_engine.py`
-- [x] 8. `persistence.py` and `tests/test_persistence.py`
-- [x] 9. `ui.py` and `tests/test_ui.py`
+- [x] 7. `engine.py` (including `new_world`) and its tests (`tests/test_engine_*.py`)
+- [x] 8. `persistence.py` and its tests (`tests/test_persistence_*.py`)
+- [x] 9. `ui.py` and its tests (`tests/test_ui_*.py`)
 - [x] 9b. `engine.is_game_over` and `tests/test_engine_game_over.py` (reopens module 7 for one small addition)
 - [x] 10. `__main__.py`: the first playable day
 - [x] 11. End-to-end test: a seeded 30-day run compared with a saved result
 
 ### Phase 2: Deepen (one module per session, in this order)
-- [ ] Buildings and production (adds `BuildingDef`, `Content.buildings`, the `add_building` change).  First decide how old saves cope with new resources: a loaded world isn't checked against `content` (see "Where it strained", 2026-10-28).
-- [ ] Events (adds `EventDef`, `Content.events`). First settle the same-day interaction problem in "Where it strained" (5 modules, 2026-10-27): people decides meals and deaths from the start-of-day world.
-- [ ] Player orders: build, assign jobs
+
+Sessions are numbered on from Phase 1. Each one leaves the whole suite passing.
+
+**Buildings and production.** Contract written 2026-11-02, after the Phase 1 review (D20 to D26).
+- [ ] 12. `engine.py`: systems run one after another (D20); a resource overdraw is a `ChangeError` (D21); trim the docstring. The end-to-end result must not change.
+- [ ] 13. `models.py`: `BuildingDef` and `Content.buildings` (last, with a default); split `tests/test_models.py` by topic.
+- [ ] 14. `content.py`: optional `buildings.json` with its cross-checks, `food` required, JSON Python can't read; add `data/buildings.json`. The end-to-end result must not change.
+- [ ] 15. `setup.py` (new): `new_world` and the `START_*` constants move from engine; starting buildings (D22); `fit_world` (D23). The end-to-end result must not change.
+- [ ] 16. `ui.py`: a Buildings section in `render`; `parse_yes_no`.
+- [ ] 17. `__main__.py`: `fit_world` after loading, `yes` loads, a failed save keeps the game going; split `tests/test_main.py`.
+- [ ] 18. `buildings.py`: real production and upkeep; regenerate the end-to-end result in the same commit (D17).
+
+**Tidy: shared JSON reading** (before Events, D27).
+- [ ] `outpost/jsondata.py` (new, imports nothing from the project): the reading, parsing and field checks content and persistence share. Pick one message wording first.
+- [ ] `persistence.py`: switch to it; under 300 lines; build dataclasses by keyword; `_DESCRIBED` as a tuple.
+- [ ] `content.py`: switch to it.
+
+**Later items:**
+- [ ] Events (adds `EventDef`, `Content.events`). First decide where season names live, which `rng` methods events may use, and where shared `Change` builders and the 0-100 stat range live ("Where it strained", 2026-10-27).
+- [ ] Player orders: build, assign jobs. Adds `add_building` and `set_job`. First decide how orders reach systems (through the `World`, or the engine turns them into changes). Move `apply_changes` into its own module when the first new change kind arrives. The end-to-end record gains a buildings field.
 - [ ] Economy and supply ships
-- [ ] Save-file version upgrades (bad and corrupt files are already rejected with clear messages, module 8)
+- [ ] Save-file version upgrades (bad and corrupt files are already rejected with clear messages, module 8; shape changes bump `format_version`, D25)
 
 ### Phase 3: Expand
 - [ ] Research tree
@@ -68,7 +85,7 @@ One row per AI session. "Rounds" is how many times you pasted code or errors bac
 - D1: Python standard library and dataclasses only; pytest is the one extra.
 - D2: Systems propose `Change`s; only the engine applies them.
 - D3: One seeded random generator per system per day, so modules cannot disturb each other's randomness and any day can be replayed.
-- D4: All systems see the same start-of-day world.
+- D4: All systems see the same start-of-day world. (Replaced by D20 from session 12.)
 - D5: Test files import helpers with `from tests.helpers import ...`. It works with or without `tests/__init__.py`; `from helpers import ...` breaks if one exists.
 - D6: A new game's first world is built by `engine.new_world`; `__main__` supplies the seed and the colonist names. Chosen over a separate `setup.py`, a world builder in `content.py`, or a new-game function in `persistence.py`, to avoid reopening finished modules. If `engine.py` nears 300 lines, split `new_world` out into `setup.py`.
 - D7: Starting colonists are code in v1 (names in `__main__`, stats as `START_*` constants in `engine.py`). They move to data with scenarios.
@@ -84,6 +101,14 @@ One row per AI session. "Rounds" is how many times you pasted code or errors bac
 - D17: The end-to-end saved result (tests/expected/end_to_end_seed1.json) is only ever written by its test, with `OUTPOST_UPDATE_EXPECTED=1`. Every update gets a session-log note with the reason. Any deliberate behaviour change (system rules, data files, engine, clock, rng names, new content) must come with an update in the same commit.
 - D18: The end-to-end test compares data, not bytes: same values, same JSON types and same order (resources included). Line endings, whitespace and a BOM don't count, so Git's line-ending conversion can't fail it. tests/expected/.gitattributes keeps the file LF in Git anyway.
 - D19: Update mode warns rather than passing silently, so a variable left on in a terminal shows up as "1 warning" on every run.
+- D20: Systems run one after another (events, buildings, people, economy), each planning from the world the earlier ones left, with its changes applied before the next runs (session 12; replaces D4). D3 and D8 are unchanged. Reason: once buildings use food, a shared start-of-day world lets people hand out food that is already gone, and the clamp at 0 hid it (shown by the Phase 1 review with the real engine).
+- D21: An `adjust_resource` change that would take a resource below 0 is a `ChangeError`, not a clamp (session 12), so a system planning against the wrong amount fails loudly. Colonist stats still clamp to 0-100.
+- D22: A new colony's buildings come from data (`start_count` in `data/buildings.json`), built by `new_world`. The `add_building` change and build orders wait for the "Player orders" item.
+- D23: `setup.fit_world` fits a loaded save to the data: resources the save lacks are added at 0, and resources or building types the data doesn't define are refused with `SaveFileError`. `__main__` calls it straight after loading (sessions 15 and 17).
+- D24: Data files after `resources.json` are optional (a missing file means none), and `resources.json` must define `food`, which `people` needs (session 14).
+- D25: A change to the saved world's shape bumps `format_version`, and old saves are refused until the upgrades item. New resources or building types in `data/` don't bump it.
+- D26: A contract change may touch other files only for import lines and references to moved names, test data folders, fixtures and the end-to-end saved result, never another module's behaviour or test expectations. New dataclass fields go last, with defaults, so existing code keeps working until its own session.
+- D27: The JSON reading duplicated in content.py and persistence.py stays until the "Tidy: shared JSON reading" item, which builds `outpost/jsondata.py` before `events.json` arrives.
 
 ## Where it strained (experiment notes)
 
@@ -91,17 +116,17 @@ Record every time the method struggled: a contract drifted from the code, the AI
 
 | Date | Size (modules / lines) | What happened | What fixed it |
 |------|------------------------|---------------|---------------|
-| 2026-10-26 | 1 module / 438 lines | tests/test_models.py is 295 lines, so adding BuildingDef and EventDef will push it past the ~300-line rule. | Not yet fixed. That session must choose between longer test files and splitting the models tests. |
+| 2026-10-26 | 1 module / 438 lines | tests/test_models.py is 295 lines, so adding BuildingDef and EventDef will push it past the ~300-line rule. | Decided: split by topic in session 13, which adds `BuildingDef` (the split rule exists since 2026-10-27). |
 | 2026-10-26 | 1 module / 438 lines | Facts other modules need (resources dicts are mutable, deepcopy snapshots, list vs tuple) were only in the chat. | Added a "Notes for modules that use these types" block to the models.py section of CONTRACTS.md. |
 | 2026-10-26 | 2 modules / 695 lines | The helpers contract didn't say how test files import it, or what an empty argument means. | Added a "Use" line to the tests/helpers.py section of CONTRACTS.md. |
 | 2026-10-26 | 2 modules / 695 lines | Every future test file uses the helpers, but the brief only said to paste the models.py section and the module's own section. | Added the tests/helpers.py section to the paste list in PROJECT_BRIEF.md. |
-| 2026-10-27 | 3 modules / 1,082 lines | Brief rule 4 (file path as a comment on line 1) can't work for JSON, which has no comments. | Path went in the heading above the block. Add "for JSON files, put the path in the heading above the block instead" to rule 4 in PROJECT_BRIEF.md. |
-| 2026-10-27 | 3 modules / 1,082 lines | content.py's validation rules (message format, wrong shape counts as wrong type, empty list / empty strings / zero allowed, UTF-8 with BOM) were assumptions only in the chat. buildings.json and events.json will need the same rules. | Not yet fixed. Copy them into the content.py section of CONTRACTS.md. |
+| 2026-10-27 | 3 modules / 1,082 lines | Brief rule 4 (file path as a comment on line 1) can't work for JSON, which has no comments. | Path went in the heading above the block. Added that rule for JSON files to rule 4 in PROJECT_BRIEF.md. |
+| 2026-10-27 | 3 modules / 1,082 lines | content.py's validation rules (message format, wrong shape counts as wrong type, empty list / empty strings / zero allowed, UTF-8 with BOM) were assumptions only in the chat. buildings.json and events.json will need the same rules. | Copied into the content.py section of CONTRACTS.md (Messages, Types, Allowed, Encoding). The one missing rule, JSON that Python can't read, is added for session 14. |
 | 2026-10-27 | 3 modules / 1,082 lines | The content.py session saw only the content.py section of CONTRACTS.md, so it reported "no module builds the first World" as a gap. It already exists: engine.new_world(content, seed, colonist_names), module 7. Cost one round trip to the control AI; no code changed. | Added a "Who owns what" table to ARCHITECTURE.md, which every session gets, so ownership is visible without the other modules' sections. |
 | 2026-10-27 | 4 modules / 1,251 lines | The clock.py contract's Raises line didn't say which functions raise ValueError. Settled in the chat (both do). | Changed the Raises line in the clock.py section of CONTRACTS.md to name both functions. |
 | 2026-10-27 | 4 modules / 1,251 lines | Season names exist only inside clock.py, and content.py may only import models. If a data file ever names a season (e.g. a winter-only event), content.py can't check it. | Not yet fixed. Decide when writing the events contract; the names probably move into models. |
 | 2026-10-27 | 5 modules / 1,671 lines | The people.py contract didn't fix the order of the changes, but the order is visible: it sets the order of log lines, and because apply_changes skips changes to dead colonists, it decides which changes a dying colonist gets. Settled in the chat and pinned by the tests. | Added a change-order line and a no-partial-meals line to the people.py section of CONTRACTS.md. |
-| 2026-10-27 | 5 modules / 1,671 lines | D4 (all systems see the start-of-day world) means people decides meals and deaths before other systems' changes land. Once events, buildings or economy can change food or health on the same day, a colonist can eat food another system already removed (food clamps at 0, so the meal is free), and "has died of hunger" can be wrong (another system heals them) or missing (another system's damage kills them). | Not yet fixed. Decide when writing the events contract. One option: apply_changes writes the death line when it sets alive to False, and people drops its own. |
+| 2026-10-27 | 5 modules / 1,671 lines | D4 (all systems see the start-of-day world) means people decides meals and deaths before other systems' changes land. Once events, buildings or economy can change food or health on the same day, a colonist can eat food another system already removed (food clamps at 0, so the meal is free), and "has died of hunger" can be wrong (another system heals them) or missing (another system's damage kills them). | Decided at the Phase 1 review: the clash arrives with buildings, not events. Systems now run one after another (D20, session 12), and each system logs the deaths its own changes cause. |
 | 2026-10-27 | 6 modules / 1,949 lines | The AI said the section's "same signature as `people`" pointed at a section the session didn't have, and told me to fix CONTRACTS.md. The section already spells the signature out after the colon, so nothing was missing. Caught two turns later when asked to explain the steps; no code or docs changed. | Re-read the section before acting on a contract fix the AI proposes. |
 | 2026-10-27 | 7 modules / 2,923 lines | The engine contract was silent on 8 points: what `applied` holds, whether unused change fields are checked, check-before-skip, what "unknown resource" means, the death rule, rng names, order details, error message format. All decided in the chat. | Pasted the "Decided in the engine session" block into the engine.py section of CONTRACTS.md. |
 | 2026-10-27 | 7 modules / 2,923 lines | engine's tests came to ~970 lines, which broke both "one test file per module" and the ~300-line rule. | Split into tests/test_engine_{new_world,apply_changes,run_day,systems}.py. Added a line to ARCHITECTURE.md's testing conventions allowing tests/test_<module>_<topic>.py when one file would pass 300 lines. |
@@ -109,24 +134,26 @@ Record every time the method struggled: a contract drifted from the code, the AI
 | 2026-10-27 | 7 modules / 2,923 lines | Python only guarantees that `rng.random()` gives the same numbers across versions; `randint`, `choice` and `shuffle` can change after an upgrade, which would shift the saved end-to-end result for no game reason. | Not yet fixed. Mention it in the events contract (prefer `random()`, or note the Python version next to the saved result). |
 | 2026-10-28 | 8 modules / 3,924 lines | The persistence contract was silent on a few points even after the "Decided before" block: what save_world does with a rule-breaking world, the exact message wording and place names, line endings, and JSON that Python can't read (huge numbers, deep nesting). All decided in the chat. | Pasted the "Decided in the persistence session" block into the persistence.py section of CONTRACTS.md. |
 | 2026-10-28 | 8 modules / 3,924 lines | The AI's environment runs Linux, not Windows, so the tests were never run on the system they're for. Windows words "folder instead of a file" errors differently, so those two tests only check the start of the message. | Run the whole suite on Windows before ticking. |
-| 2026-10-28 | 8 modules / 3,924 lines | Two jobs have no owner in "Who owns what": creating a saves folder (save_world doesn't create folders), and checking that a loaded save's resource ids exist in data/ (persistence may only import models). | Saves folder: not needed in v1 (`SAVE_PATH` is in the working directory). Resource-id check: deferred to Phase 2, attached to the buildings item; a mismatch fails loudly with a `ChangeError` meanwhile. Both written into the `__main__.py` section.|
+| 2026-10-28 | 8 modules / 3,924 lines | Two jobs have no owner in "Who owns what": creating a saves folder (save_world doesn't create folders), and checking that a loaded save's resource ids exist in data/ (persistence may only import models). | Saves folder: not needed in v1 (`SAVE_PATH` is in the working directory). Resource-id check: the earlier note here, that a mismatch "fails loudly with a `ChangeError` meanwhile", was wrong. The Phase 1 review showed a save with no food loads and plays with no error. Now owned by `setup.fit_world` (D23, sessions 15 and 17). |
 | 2026-10-29 | 9 modules / 4,602 lines | The agreed check "HELP_TEXT must mention e, s and q" would have proved nothing if written the obvious way: the letters e and s are inside "Commands". Caught by the AI before writing the test. | Test matches whole words. Agreed tests that check text need saying how, not just what. |
 | 2026-10-29 | 9 modules / 4,602 lines | The AI's environment could no longer download packages or Python versions, so ui ran only on 3.11 to 3.13, where module 8 had also covered 3.10 and 3.15b4. What the AI can test changes from session to session. | Run the whole suite on Windows before ticking (already the rule), and record in each row which versions the AI actually ran. |
 | 2026-11-01 | 9 modules / 4,794 lines | The is_game_over bullet didn't say whether "alive" means the alive flag or health above 0. They only disagree in a world the engine didn't make (health 0 but still marked alive). The engine's Purpose line also still listed only its first three jobs. | Decided in the chat: the flag only, as ui's render already does (D14). Added to "Decided in the engine session" in CONTRACTS.md, and "say when the game is over" added to the Purpose line. |
-| 2026-11-01 | 9 modules / 4,794 lines | engine.py is 252 lines after adding is_game_over, close to the ~300-line rule. | Not yet fixed. Before the next engine change (probably add_building in Phase 2), split new_world out into setup.py as D6 says. |
+| 2026-11-01 | 9 modules / 4,794 lines | engine.py is 252 lines after adding is_game_over, close to the ~300-line rule. | Planned: session 15 moves `new_world` into setup.py (D6). Moving `apply_changes` into its own module waits for the next new change kind ("Player orders"). |
 | 2026-11-01 | 10 modules / 5,183 lines | The __main__ session didn't have the real engine, ui, persistence or content, only their contract sections, so it tested against stand-ins it wrote from those contracts. A gap between a contract and the real module would only show on the human's machine. | Run the whole suite on Windows before ticking (already the rule). The tests build expected screens from the real ui.render and engine, so most real-module differences can't break them. |
 | 2026-11-01 | 10 modules / 5,183 lines | The __main__ contract was silent on the random seed's range, what `seed` does when a save is loaded, and what happens to an order kind main doesn't know. Decided in the chat. | Pasted the "Decided in the __main__ session" block into the __main__.py section of CONTRACTS.md. |
-| 2026-11-01 | 10 modules / 5,183 lines | Only `y` loads a save, so a player who types `yes` gets a new game, and a later `save` overwrites the old save without warning. Implemented as the contract says. | Not yet fixed. Consider accepting `yes` too, or asking before overwriting a save (a contract change). |
+| 2026-11-01 | 10 modules / 5,183 lines | Only `y` loads a save, so a player who types `yes` gets a new game, and a later `save` overwrites the old save without warning. Implemented as the contract says. | Partly planned: session 17 accepts `yes` through `ui.parse_yes_no`. A warning before overwriting a save isn't planned. |
 | 2026-11-01 | 10 modules / 5,183 lines | One of the AI's deliberately broken versions had a syntax error, so it "failed" at collection rather than being caught by a test. Caught by the AI and rerun; no code changed. | Broken-version checks need to fail on a test, not on import. |
 | 2026-11-02 | 11 modules / 5,460 lines | The end-to-end contract was silent on where "day" comes from, whether "exactly" means bytes or data, which values switch update mode on, and whether the test may create tests/expected/. Decided in the chat. | Pasted the "Decided in the end-to-end session" block into the end-to-end section of CONTRACTS.md. |
 | 2026-11-02 | 11 modules / 5,460 lines | The AI's file tool silently turned an ASCII escape (\u00eb) into a literal ë when writing the test file, which a non-UTF-8 editor save on Windows would break. Caught by the AI checking the file's bytes; fixed before handover. | What the AI writes isn't always what lands on disk. Byte-level checks on the delivered file are worth asking for. |
 | 2026-11-02 | 11 modules / 5,460 lines | Three of the AI's deliberately broken versions first "failed" with the wrong message: one-character edits within the same second kept the file size, so Python reused stale bytecode. Caught by the AI (the messages were identical) and rerun with caching off. | Broken-version checks must clear `__pycache__` or run `python -B`. Identical failures for different breakages are a red flag. |
 | 2026-11-02 | 11 modules / 5,460 lines | The saved result records today's behaviour, not correct behaviour: the test proves nothing changed, not that the game is right. Also, an env var set in PowerShell or cmd lasts for the whole terminal session. | Glanced at the JSON before the first commit. Commands always switch the variable off afterwards, and update mode warns. |
+| 2026-11-02 | 11 modules / 5,460 lines | A review session at the end of Phase 1 (fresh chat, all docs and code, no tests) found 19 issues. The code matched its contracts except one gap: content.py let very deep JSON escape as a traceback. The real risks were in the Phase 2 plan: the same-day food clash arrives with buildings, not events; shared-type changes had no way through one-module sessions with the suite passing; loaded saves aren't checked against data/; and nothing would create a building until build orders. | Triaged with the control AI: D20 to D27, a seven-session buildings plan that keeps the suite passing at every step, and "(session N)" labels in CONTRACTS.md for contracts not built yet. |
+| 2026-11-02 | 11 modules / 5,460 lines | A LOG note written from the control AI's reasoning (a save/data mismatch "fails loudly with a ChangeError") was false. The review disproved it by running the real code. | Claims about what code does need checking against the code, not reasoned from the contracts. A review that runs the code earns its place at each phase end. |
 
 ## Size checkpoints
 
 | Checkpoint | Date reached | Modules | Code lines | Tests | What changed at this size |
 |------------|--------------|---------|------------|-------|---------------------------|
 | ~1,000 lines | 2026-10-27 | 3 | 284 code + 798 tests | 156 | Nothing broke yet: every session passed first time. Loose ends were docs, not code (see Where it strained). |
-| ~5,000 lines | 2026-11-01 | 10 | 1,310 code + 3,873 tests | 587 | Still first-time passes. The game is now playable end to end. The strain moved from code to context: the AI tests against stand-ins built from contracts, not the real modules, and engine.py (252) and persistence.py (302) are near the 300-line limit. |
+| ~5,000 lines | 2026-11-01 | 10 | 1,310 code + 3,873 tests | 587 | Still first-time passes. The game is now playable end to end. The strain moved from code to context: the AI tests against stand-ins built from contracts, not the real modules, engine.py (252) is near the 300-line limit, and persistence.py (302) is over it. |
 | ~15,000 lines |           |         |            |       |                           |

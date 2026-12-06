@@ -2,7 +2,7 @@
 
 The exact inputs, outputs and rules of every module. This file is the source of truth: code follows it, never the other way round. To change it, follow "Changing a contract" in ARCHITECTURE.md.
 
-Labels: **v1** is what the walking skeleton needs. **Stub** means v1 returns an empty result and the real behaviour comes later. **Later** means not built yet.
+Labels: **v1** is what the walking skeleton needs. **Stub** means v1 returns an empty result and the real behaviour comes later. **Later** means not built yet. **(session N)** marks a contract that session N builds: until then the code doesn't have it, so a session with a lower number must not build it early.
 
 ---
 
@@ -61,11 +61,11 @@ class Change:
 
 | kind | target | field | amount | what `apply_changes` does |
 |---|---|---|---|---|
-| `adjust_resource` | resource id | `""` | signed change | adds `amount` to the resource; the result is clamped at 0 |
+| `adjust_resource` | resource id | `""` | signed change | adds `amount` to the resource; a result below 0 raises `ChangeError` (session 12; until then the result is clamped at 0) |
 | `adjust_colonist` | colonist id | `health`, `hunger` or `mood` | signed change | adds `amount`; the result is clamped to 0-100; if health reaches 0 the colonist's `alive` becomes False; changes to a colonist who is not alive are skipped |
 | `log` | `""` | `""` | 0 | leaves the world unchanged; `reason` is shown to the player |
 
-An unknown kind, an unknown resource or colonist id, or an unknown field raises `ChangeError`. New kinds are added to this table (a contract change) when a module needs them. Planned: `add_building`, `set_job`.
+An unknown kind, an unknown resource or colonist id, or an unknown field raises `ChangeError`. New kinds are added to this table (a contract change) when a module needs them. Planned for the "Player orders" item: `add_building`, `set_job`. The buildings item adds no new kind: starting buildings come from `new_world`, and production and upkeep use `adjust_resource`.
 
 ### Orders (what the player asks for)
 
@@ -85,7 +85,7 @@ Only `end_day` ever reaches the engine. `save` and `quit` are handled by `__main
 @dataclass(frozen=True)
 class DayResult:
     world: World                      # the world after the day
-    applied: tuple[Change, ...]       # every change applied, in order
+    applied: tuple[Change, ...]       # every change handed to apply_changes, in order, skipped ones included
     log: tuple[str, ...]              # lines to show the player, in order
 ```
 
@@ -103,7 +103,24 @@ class Content:
     resources: dict[str, ResourceDef] # keyed by resource id
 ```
 
-Later: `BuildingDef` and `EventDef`, with `Content.buildings` and `Content.events`.
+**(session 13)** Building types. `BuildingDef` is new; `Content.buildings` is added last, with a default, so every existing `Content(resources=...)` keeps working:
+
+```python
+@dataclass(frozen=True)
+class BuildingDef:
+    id: str
+    name: str
+    produces: dict[str, int]          # resource id -> amount made per day
+    upkeep: dict[str, int]            # resource id -> amount used per day
+    start_count: int                  # how many a new colony starts with
+
+@dataclass(frozen=True)
+class Content:
+    resources: dict[str, ResourceDef]                                      # keyed by resource id
+    buildings: dict[str, BuildingDef] = field(default_factory=dict)       # keyed by building type id
+```
+
+Later: `EventDef`, with `Content.events` (also last, with a default).
 
 ### Errors
 
@@ -111,12 +128,13 @@ Later: `BuildingDef` and `EventDef`, with `Content.buildings` and `Content.event
 
 ### Notes for modules that use these types
 
-- `resources` dicts are the only mutable part. Never write into one; to change amounts, build a new dict (`dict(world.resources)`), because `dataclasses.replace` keeps the same dict object.
+- `resources` dicts (and, from session 13, `BuildingDef.produces`, `BuildingDef.upkeep` and `Content.buildings`) are the only mutable parts. Never write into one; to change amounts, build a new dict (`dict(world.resources)`), because `dataclasses.replace` keeps the same dict object.
 - A test that checks a system "does not modify the world" must snapshot with `copy.deepcopy(world)` before calling `propose`, then compare. `before = world` compares the world with itself and always passes.
 - Types aren't checked at runtime. A list where a tuple belongs is accepted but compares unequal to the tuple version, so code that builds these types from JSON must turn lists into tuples.
 - `World`, `Content` and `DayResult` can't be hashed (they hold dicts), so don't use them as dict keys or in sets.
 
-**Tests must cover:** each type can be built and compared for equality; assigning to a field raises `dataclasses.FrozenInstanceError`; each error class is a subclass of `OutpostError`.
+**Tests must cover:** each type can be built and compared for equality; assigning to a field raises `dataclasses.FrozenInstanceError`; each error class is a subclass of `OutpostError`. From session 13 also: `BuildingDef`; `Content(resources=...)` alone gets an empty `buildings` dict, a new one each time (not shared between instances); `buildings` is the last field.
+**Session 13 notes:** split `tests/test_models.py` by topic (world types; changes, orders and results; content definitions), since it is already 295 lines. Fix the `applied` comment in `models.py` to match the one above.
 
 ---
 
@@ -129,7 +147,8 @@ Later: `BuildingDef` and `EventDef`, with `Content.buildings` and `Content.event
 
 **Rule:** helpers build values by hand and never read files.
 
-**Use:** import with `from tests.helpers import make_colonist, make_content, make_world`. In `make_world`, `None` means the default; `resources={}` gives no resources and `colonists=()` gives no colonists. Lists become tuples and `resources` is copied.
+**Use:** import with `from tests.helpers import make_colonist, make_content, make_world`. In `make_world`, `None` means the default; `resources={}` gives no resources and `colonists=()` gives no colonists. Lists become tuples and `resources` is copied. `make_content()` has no building types; tests that need them build `BuildingDef`s by hand.
+
 ---
 
 ## content.py
@@ -143,10 +162,22 @@ Later: `BuildingDef` and `EventDef`, with `Content.buildings` and `Content.event
 **Types:** a top level that isn't a list, or an entry that isn't an object, counts as wrongly typed. `true`/`false` and decimals such as `30.0` are not whole numbers.
 **Allowed:** an empty list (no resources), empty strings for `id` and `name`, and a `start_amount` of 0.
 **Encoding:** files are read as UTF-8, and a UTF-8 byte order mark is allowed. Any other encoding, or any other failure to read the file, raises `ContentError`.
-**Later files:** `buildings.json` and `events.json` follow the same rules.
+**Later files:** `buildings.json` (session 14, below) and `events.json` follow the same rules.
 **Must not:** keep state, or read anything outside `data_dir`.
 **v1 data:** `data/resources.json` holds one resource: `{"id": "food", "name": "Food", "start_amount": 30}`.
 **Tests must cover:** a valid file; every `ContentError` case above; extra fields ignored; file order preserved. Use `tmp_path` for the test data folders.
+
+**(session 14) Building types, the required `food`, and cross-checks:**
+- `buildings.json` in `data_dir` is optional: a missing file means no building types. When present it is a list of objects `{"id": str, "name": str, "produces": {resource id: int}, "upkeep": {resource id: int}, "start_count": int}`, read with the same rules as `resources.json` (messages, types, encoding, extra fields ignored). `Content.buildings` is keyed by id in file order, and each `produces` and `upkeep` dict keeps file order.
+- In `produces` and `upkeep`, every key must be a resource id from `resources.json` and every amount a whole number of at least 1. Either dict may be empty. `start_count` is a whole number of 0 or more. Building ids must be unique; they may repeat a resource id.
+- An unknown resource id is a `ContentError` naming the file, the entry and the field. Example: `data/buildings.json: entry 1 (id "hydroponics"): "upkeep" names unknown resource "power"`.
+- `resources.json` must contain a resource with the id `food`, because `people` depends on it (ARCHITECTURE rule 1). Without it: `data/resources.json: no resource with id "food" (the game needs it)`. So an empty `resources.json` is no longer allowed (this replaces "an empty list" in the Allowed line above).
+- Later data files (`events.json`) are optional in the same way.
+- JSON that Python can't read (very deep nesting, a number over 4,300 digits) raises `ContentError` with a message saying so, as `persistence` does, instead of a traceback or "invalid JSON".
+- Messages from the shared reader must not say "resources" when the file is `buildings.json`.
+- **v1 data:** add `data/buildings.json` with one building type: `{"id": "hydroponics", "name": "Hydroponics bay", "produces": {"food": 2}, "upkeep": {}, "start_count": 1}`. Nothing uses it until sessions 15 and 18, so the end-to-end result doesn't change.
+- **Other files this session may touch:** if `tests/test_end_to_end.py` checks that only `data/resources.json` is opened, widen that check to any file in `data/`, which is what its contract says.
+- **Tests must cover:** a valid buildings file; no buildings file; each new `ContentError` case (missing or wrongly typed fields, an amount below 1, a negative `start_count`, a duplicate id, an unknown resource id in `produces` and in `upkeep`); `food` missing; deep nesting and a huge number in each file; file order kept in `buildings` and in each dict.
 
 ---
 
@@ -191,15 +222,33 @@ All three have the same signature as `people`: `propose(world: World, content: C
 **v1 (stub):** each returns a new empty list on every call, for any world. Each has its own test file (`tests/test_events.py`, `tests/test_buildings.py`, `tests/test_economy.py`). Tests: an empty list for a default world and for a world with no colonists, a different list object on each call, and the standard system checks in ARCHITECTURE.md.
 
 **Later:**
-- `events`: reads `content.events` and picks events with `rng`. Returns each event's effects as changes, plus a `log` change with the event text.
-- `buildings`: reads `world.buildings` and `content.buildings`. Returns `adjust_resource` changes for production and upkeep.
+- `events`: reads `content.events` and picks events with `rng`. Returns each event's effects as changes, plus a `log` change with the event text, and logs any death its own changes cause. Before its contract: decide where season names live (content can't import `clock`), which `rng` methods it may use (only `random()` keeps its numbers across Python versions), and where small `Change` builders shared by systems live (LOG.md).
+- `buildings`: real from session 18; see the `buildings.py` section below.
 - `economy`: trade offers, price changes, supply ship visits.
+
+---
+
+## buildings.py (system, session 18)
+
+**Purpose:** each building's daily upkeep and production.
+**Public:** `propose(world: World, content: Content, rng: random.Random) -> list[Change]`, as for the other systems.
+**Reads:** `world.buildings`, `world.resources`, `content.buildings`, and `content.resources` for names in log lines.
+**v1 behaviour:**
+- Buildings act one at a time, in `world.buildings` order, against a running store that starts as `world.resources` (a missing resource counts as 0).
+- A building whose `type_id` isn't in `content.buildings` raises `ContentError` naming the building's id and type. (`setup.new_world` and `setup.fit_world` make this impossible in a real game.)
+- If the running store holds every `upkeep` amount in full, the building runs: `adjust_resource` of minus each upkeep amount, in `upkeep` order, then plus each `produces` amount, in `produces` order. The store is updated as it goes, so one building's output can pay a later building's upkeep the same day.
+- Otherwise the building is idle today: no upkeep, no production, and a `log` change with the text `"<building name> (<building id>) is idle: not enough <resource name>."`, naming the first upkeep resource that is short (its name from `content.resources`, or its id).
+- Change order: building by building (upkeep, then production), then the idle lines in building order.
+- It never draws from `rng`.
+**Tests must cover:** production only; upkeep it can pay; upkeep it can't (idle line, no resource changes); two buildings where the first one's output pays the second one's upkeep; two buildings short of the same upkeep resource (the first runs, the second idles); an unknown type; no buildings; and the standard system checks in ARCHITECTURE.md. Tests build `Content` with hand-made `BuildingDef`s. These replace the stub tests in `tests/test_buildings.py`.
+**End-to-end:** this session changes the game on purpose (the starting hydroponics bay makes 2 food a day), so it regenerates `tests/expected/end_to_end_seed1.json` in the same commit and logs the reason (D17).
+**Other files this session may touch:** the engine test that pins the v1 stubs, if it fails. It was written to fail when a stub gets real behaviour (LOG session 7); change it to treat `buildings` as real and say so.
 
 ---
 
 ## engine.py
 
-**Purpose:** create a world, run one day, apply changes, say when the game is over.
+**Purpose:** create a world, run one day, apply changes, say when the game is over. (In session 15, `new_world` and the `START_*` constants move to `setup.py`; until then they live here.)
 **Constants:** `START_HEALTH = 100`, `START_HUNGER = 0`, `START_MOOD = 70`.
 **Public:**
 - `new_world(content: Content, seed: int, colonist_names: Sequence[str]) -> World`: the only place a new game's first world is built. The caller (`__main__`) chooses the seed and the names. Day 1 (`Date(1)`); the given `seed`; each resource in `content.resources` at its `start_amount`, in content order; one colonist per name, in order, with ids `c1`, `c2`, ... and `START_HEALTH`, `START_HUNGER`, `START_MOOD`, alive; no buildings. The names may be an empty sequence.
@@ -208,7 +257,7 @@ All three have the same signature as `people`: `propose(world: World, content: C
 - `run_day(world: World, content: Content, orders: Sequence[Order]) -> DayResult`: runs the steps in "One day, step by step" in ARCHITECTURE.md.
 - `is_game_over(world: World) -> bool`: `True` when no colonist in `world.colonists` is alive (a world with no colonists counts as over), otherwise `False`. It never raises and never changes the world.
 
-**Raises:** `ChangeError` (from `apply_changes`); `OrderError` for any order other than `end_day` (an empty `orders` is treated as `end_day`).
+**Raises:** `ChangeError` (from `apply_changes`); `OrderError` for any order other than `end_day` (an empty `orders` is treated as `end_day`); `ValueError` from `clock` for a hand-made world whose day is below 1.
 **Must not:** print, read files, or keep state between calls.
 **Tests must cover:** `new_world` (day 1, the given seed, resources from `start_amount` in content order, colonist ids and starting stats, no buildings, an empty name list); `make_rng` gives the same sequence for the same arguments and different sequences for different systems or days; each change kind; clamping at both ends; death at health 0 and skipping changes to dead colonists; every `ChangeError` case; `run_day` advances the date by exactly one day; the same inputs give the same `DayResult`; the input world is untouched; with the stub systems, only `people` changes affect the world; `is_game_over` (everyone alive, some dead, all dead, no colonists, a real `bool` returned, input untouched), in `tests/test_engine_game_over.py`.
 **Decided in the engine session** (the contract was silent on these):
@@ -221,6 +270,29 @@ All three have the same signature as `people`: `propose(world: World, content: C
 - `new_world` takes resource ids from the `content.resources` keys and trusts `content` to have checked the amounts. Ids carry on `c10`, `c11`, ...; duplicate names are allowed.
 - `ChangeError` and `OrderError` messages give the position in the list (`index 2`) and, for a change, its `source`.
 - `is_game_over` looks only at each colonist's `alive` flag, never at health: a colonist at health 0 who is still marked alive keeps the game going.
+
+**(session 12) The sequential day and resource overdraw:**
+- `run_day` runs the systems one after another (ARCHITECTURE.md, "One day, step by step"). Each system's `propose` gets the world as the systems before it left it, and its changes are applied before the next system runs. The random generators don't change: each is still made from the start-of-day date and the system's module name (D3, D8).
+- `DayResult.applied` is every system's changes joined in system order, as before, and `DayResult.log` is the log lines in that order.
+- If any system's changes raise, `run_day` raises and returns no world: there is no half-finished day.
+- `apply_changes` raises `ChangeError` when an `adjust_resource` change would take a resource below 0, with the usual index and source. A result of exactly 0 is fine. Colonist stats still clamp to 0-100.
+- Trim the module docstring to point at this section, keeping only what the code itself needs explained.
+- **The end-to-end saved result must not change in this session.** With the stub systems, and `people` only handing out food that exists, every day comes out the same. If `tests/test_end_to_end.py` fails, the engine change is wrong, not the saved result.
+- **Tests must cover:** a later system sees an earlier system's changes, using monkeypatched fake systems like the existing system tests; an earlier system doesn't see a later one's; each system still gets its own generator from the start-of-day date; the order of `applied` and `log` across systems; a resource overdraw raises `ChangeError`, and landing exactly on 0 doesn't; a failure in a later system gives no partial result. Update engine's own tests that expect the old behaviour (every system seeing the start-of-day world; resources clamping at 0).
+
+---
+
+## setup.py (session 15)
+
+**Purpose:** build a new game's first world, and fit a loaded world to the data.
+**Constants:** `START_HEALTH = 100`, `START_HUNGER = 0`, `START_MOOD = 70`, moved from `engine.py`.
+**Public:**
+- `new_world(content: Content, seed: int, colonist_names: Sequence[str]) -> World`: moved from `engine.py`, with everything the engine section and its "Decided" lines say about it. New: after the colonists, it adds `start_count` buildings of each type, in `content.buildings` order, with ids `b1`, `b2`, ... carrying on across types (`b10` follows `b9`).
+- `fit_world(world: World, content: Content) -> World`: makes a loaded world match the data. Each resource in `content.resources` that the world lacks is added at 0, after the world's own resources, in content order. A resource in the world that `content` doesn't define, or a building whose `type_id` isn't in `content.buildings`, raises `SaveFileError` naming it. Example: `the save doesn't match the data: resource "water" isn't in resources.json`. Nothing else changes (same seed, date, colonists and buildings). It returns a new world and leaves the input untouched.
+**Imports:** `models` only.
+**Must not:** print, read files, keep state, or use randomness.
+**Moving `new_world`:** `engine.py` loses `new_world` and the `START_*` constants, with no re-export. Every reference to `new_world` or the `START_*` constants through `engine`, in any file (`__main__.py`, `tests/test_end_to_end.py`, `tests/test_main*.py`, other engine tests), switches to `setup`; only those lines change. The `new_world` tests move from `tests/test_engine_new_world.py` to `tests/test_setup.py` (split by topic if long). The end-to-end saved result must not change: the starting hydroponics bay now exists, but `buildings` is still a stub and the record has no buildings field.
+**Tests must cover:** everything the old `new_world` tests covered; starting buildings (none when `content.buildings` is empty, counts and ids across two types, a `start_count` of 0, ids past `b9`); `fit_world` with an exact match (an equal world back), one missing resource (added at 0, at the end), several missing (content order), an unknown resource, an unknown building type, and the input left untouched.
 
 ---
 
@@ -247,6 +319,9 @@ All three have the same signature as `people`: `propose(world: World, content: C
 - Messages end with the bad value (`..., got 150`). Places are named `world:`, `date:`, `resource N (id "x")`, `colonist N (id "x")` and `building N (id "x")`, with nothing extra for the top level. A newer save gives `unknown "format_version" 2 (expected 1)`.
 - The file has LF line endings and a final newline. The temporary file is flushed to disk before it replaces the save.
 - JSON that Python can't read (a number over 4,300 digits, very deep nesting) raises `SaveFileError`.
+
+**Save format changes:** any change to the shape of the saved world (a new field on `World`, `Colonist` or `Building`) bumps `format_version`, and older versions are refused with the existing `unknown "format_version"` message until the "Save-file version upgrades" item. Breaking old saves during Phase 2 is accepted. New resources or building types in `data/` don't change the shape: `setup.fit_world` handles them.
+**Next time this module is opened** (the "Tidy: shared JSON reading" item): build `World` and the other dataclasses with keyword arguments, not by position; make `_DESCRIBED` a tuple of pairs, so there's no module-level dict; and bring the file under 300 lines (it is 302).
 
 ---
 
@@ -291,6 +366,29 @@ Log
 - On closed input, `ask` returns `"quit"` straight after the prompt and prints no newline of its own.
 - The `HELP_TEXT` test looks for each short form as a separate word.
 
+**(session 16) Buildings on screen, and yes/no answers:**
+- `render` gets a Buildings section between Resources and Colonists. Like those two, it always appears and shows `  (none)` when empty. One line per building type in the world, in order of first appearance in `world.buildings`, as `  <name>: <count>`, with the name from `content.buildings[type_id].name`, or the `type_id` if `content` doesn't have it. This changes the layout above to:
+
+```
+Day 3 (spring)
+
+Resources
+  Food: 27
+
+Buildings
+  Hydroponics bay: 1
+
+Colonists
+  Ava: health 100, hunger 20, mood 70
+  Ben: dead
+
+Log
+  Not enough food for everyone today.
+```
+
+- `parse_yes_no(text: str) -> bool`: `True` for `y` or `yes` in any case, ignoring surrounding spaces; `False` for anything else.
+- **Tests must cover:** the new layout; the Buildings section with none, one type, two types with counts, and an unknown type shown by its id; every `parse_yes_no` case. `tests/test_main*.py` builds its expected screens from the real `render`, so it should keep passing. If it doesn't, stop and say so rather than editing it.
+
 ---
 
 ## `__main__.py`
@@ -329,6 +427,14 @@ Log
 - An order kind `__main__` doesn't handle gets `HELP_TEXT`, like an unknown command, and is never sent to the engine.
 - The tests compare the whole output with an exact transcript, so they rely on `ui.show` adding one newline and `ui.ask` printing its prompt with no newline.
 
+**(session 17) Fitting loaded saves, yes/no, and failed saves:**
+- `new_world` comes from `setup` (its import switched in session 15).
+- The answer to `LOAD_PROMPT` goes through `ui.parse_yes_no`, so `yes` loads too.
+- Straight after `load_world`, call `setup.fit_world(world, content)`. Its `SaveFileError` ends the run like any other load error.
+- `save`: a `SaveFileError` from `save_world` is caught around the save command only. Show its message and carry on; the screen is not drawn again and the game is not lost. (Before this, a failed save ended the game.)
+- Split `tests/test_main.py` by topic (starting and loading; the command loop), since it is near 300 lines.
+- **Tests must cover:** `yes` loads; a save missing a resource the data has loads with it at 0; a save with a resource the data doesn't have ends with exit code 1 and the message; a failed save (its folder missing) shows the message and the game carries on to a later `q`.
+
 ---
 
 ## End-to-end test (tests/test_end_to_end.py)
@@ -348,3 +454,9 @@ Log
 - Non-ASCII text is written as UTF-8 characters, not `\u` escapes.
 - A damaged expected file fails with a message naming the `git checkout` command that restores it.
 - `tests/expected/.gitattributes` holds `*.json text eol=lf`.
+
+**Phase 2 notes:**
+- The file check allows any file in `data/`, as "Must not" says. Session 14 may widen it if it only allows `data/resources.json`.
+- From session 15 it gets `new_world` from `setup` (only the lines that name it change).
+- Session 18 regenerates the saved result, because the starting hydroponics bay starts making food.
+- The record has no buildings field. It gains one with the "Player orders" item, when the building list can change during a game; that is a deliberate update with a logged reason.

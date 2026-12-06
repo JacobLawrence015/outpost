@@ -4,7 +4,7 @@ Update this after every module. Paste it into a session when the AI needs to kno
 
 ## Status
 
-Phase 0 (setup) in progress. Modules 1 (models.py), 2 (tests/helpers.py), 3 (content.py) and 4 (clock.py) done. Next up: module 5, people.py.
+Phase 0 (setup) in progress. Modules 1 (models.py), 2 (tests/helpers.py), 3 (content.py), 4 (clock.py) and 5 (people.py) done. Next up: module 6, the events.py, buildings.py and economy.py stubs.
 
 ## Roadmap
 
@@ -18,7 +18,7 @@ Tick a box only when the module's tests pass, the whole suite passes, and the wo
 - [x] 2. `tests/helpers.py`
 - [x] 3. `content.py`, `data/resources.json` and `tests/test_content.py`
 - [x] 4. `clock.py` and `tests/test_clock.py`
-- [ ] 5. `people.py` and `tests/test_people.py`
+- [x] 5. `people.py` and `tests/test_people.py`
 - [ ] 6. `events.py`, `buildings.py` and `economy.py` as stubs, with tests (one short session)
 - [ ] 7. `engine.py` (including `new_world`) and `tests/test_engine.py`
 - [ ] 8. `persistence.py` and `tests/test_persistence.py`
@@ -53,6 +53,7 @@ One row per AI session. "Rounds" is how many times you pasted code or errors bac
 | 2 | 2026-10-26 | tests/helpers.py | 0 | 15 | 76 + 181 tests | make_colonist, make_world, make_content built by hand, no file reads. None = default, {} / () = empty; lists become tuples; resources dicts copied. Tests checked against 16 deliberately broken versions; all caught. |
 | 3 | 2026-10-27 | content.py | 0 | 43 | 141 + 246 tests | load_content(data_dir) reads resources.json into Content in file order. Every bad-data case raises ContentError starting with the file path, then the entry (counted from 1) and its id once checked. Wrong shape counts as wrong type; true/false and 30.0 are not whole numbers. UTF-8, BOM allowed. Added data/resources.json (food, 30). Tests checked against 19 deliberately broken versions; all caught. |
 | 4 | 2026-10-27 | clock.py | 0 | 33 | 44 + 125 tests | DAYS_PER_SEASON = 10; next_date and season_of on a repeating 40-day year (spring, summer, autumn, winter); both raise ValueError for day < 1. Only the value of day is checked, not its type. Season names are private (_SEASONS). Tests check the error type, not the message wording. Tests checked against 6 deliberately broken versions; all caught. |
+| 5 | 2026-10-27 | people.py | 0 | 25 | 123 + 297 tests | propose() feeds living colonists in world.colonists order, 1 food each, no partial meals; non-eaters gain 20 hunger; those starting the day at hunger 80+ also lose 5 mood and 10 health. Missing food counts as 0. Change order: colonist by colonist (eater: food, hunger; non-eater: hunger, mood, health last so a death doesn't skip the mood change), then the shortage line, then death lines. Full amounts proposed; apply_changes clamps. content and rng unused. Tests checked against 22 deliberately broken versions; all caught. |
 
 ## Decisions
 
@@ -79,6 +80,8 @@ Record every time the method struggled: a contract drifted from the code, the AI
 | 2026-10-27 | 3 modules / 1,082 lines | The content.py session saw only the content.py section of CONTRACTS.md, so it reported "no module builds the first World" as a gap. It already exists: engine.new_world(content, seed, colonist_names), module 7. Cost one round trip to the control AI; no code changed. | Added a "Who owns what" table to ARCHITECTURE.md, which every session gets, so ownership is visible without the other modules' sections. |
 | 2026-10-27 | 4 modules / 1,251 lines | The clock.py contract's Raises line didn't say which functions raise ValueError. Settled in the chat (both do). | Changed the Raises line in the clock.py section of CONTRACTS.md to name both functions. |
 | 2026-10-27 | 4 modules / 1,251 lines | Season names exist only inside clock.py, and content.py may only import models. If a data file ever names a season (e.g. a winter-only event), content.py can't check it. | Not yet fixed. Decide when writing the events contract; the names probably move into models. |
+| 2026-10-27 | 5 modules / 1,671 lines | The people.py contract didn't fix the order of the changes, but the order is visible: it sets the order of log lines, and because apply_changes skips changes to dead colonists, it decides which changes a dying colonist gets. Settled in the chat and pinned by the tests. | Added a change-order line and a no-partial-meals line to the people.py section of CONTRACTS.md. |
+| 2026-10-27 | 5 modules / 1,671 lines | D4 (all systems see the start-of-day world) means people decides meals and deaths before other systems' changes land. Once events, buildings or economy can change food or health on the same day, a colonist can eat food another system already removed (food clamps at 0, so the meal is free), and "has died of hunger" can be wrong (another system heals them) or missing (another system's damage kills them). | Not yet fixed. Decide when writing the events contract. One option: apply_changes writes the death line when it sets alive to False, and people drops its own. |
 
 ## Size checkpoints
 

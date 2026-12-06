@@ -177,6 +177,8 @@ Later: `BuildingDef` and `EventDef`, with `Content.buildings` and `Content.event
 - A colonist who cannot eat: `adjust_colonist` on `hunger` of `+HUNGER_GAIN`. If their hunger at the start of the day is `STARVING_HUNGER` or more, they also lose `STARVATION_HEALTH_LOSS` health and `STARVATION_MOOD_LOSS` mood.
 - If a starving colonist's health would reach 0 today, add a `log` change with the text `"<name> has died of hunger."` (using the colonist's name).
 - If anyone could not eat, add one `log` change with the text `"Not enough food for everyone today."`
+- Change order: colonist by colonist, in `world.colonists` order. An eater: `food`, then `hunger`. A colonist who goes without: `hunger`, then `mood`, then `health` (health last, so a death doesn't make `apply_changes` skip the mood change). Log changes come last: the shortage line, then death lines in colonist order.
+- A colonist eats only if a full `FOOD_PER_COLONIST` is left; there are no partial meals. Amounts are always the full constants; `apply_changes` does the clamping.
 
 **Tests must cover:** plenty of food; exactly enough; not enough (check who goes without); no food at all; a missing `food` entry; dead colonists ignored; starvation damage; the death log line; no colonists; and the standard system checks in ARCHITECTURE.md.
 

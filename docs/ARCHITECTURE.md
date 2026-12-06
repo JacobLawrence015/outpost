@@ -6,7 +6,7 @@ It is also an experiment: how large can a project get when an AI writes all the 
 
 ## The two rules
 
-1. **Engine in code, content in data.** Resources, buildings and events are defined in JSON files in `data/`. Code interprets them and never hard-codes them, so adding content should not mean changing the engine.
+1. **Engine in code, content in data.** Resources, buildings and events are defined in JSON files in `data/`. Code interprets them and never hard-codes them, so adding content should not mean changing the engine. (v1 exception: the starting colonists are code, not data. Their names are in `__main__` and their starting stats are constants in `engine.py`. They move to data with scenarios.)
 2. **Systems propose, the engine applies.** Each system module (`people`, `buildings`, `events`, `economy`) reads the world and returns a list of `Change` objects. Only `engine.apply_changes` creates a new `World`. A system never modifies the world it is given.
 
 ## Folder layout
@@ -32,6 +32,22 @@ outpost-project/         repo root
 ```
 
 Run the game with `python -m outpost` and the tests with `python -m pytest`, both from the repo root.
+
+## Who owns what
+
+Every session gets this file but only its own contract section. If a job isn't in this table, assume nobody owns it yet: stop and ask me.
+
+| Job | Owner |
+|---|---|
+| Load and validate data files | `content` |
+| Create the first `World` for a new game | `engine.new_world` (`__main__` supplies the seed and the colonist names) |
+| Run one day and apply changes | `engine.run_day`, `engine.apply_changes` |
+| Dates and seasons | `clock` |
+| Colonist needs (food, hunger, health) | `people` |
+| Random events; production and upkeep; trade | `events`; `buildings`; `economy` |
+| Save and load | `persistence` |
+| Screens, command parsing, all print and input | `ui` |
+| Wiring, seed choice, main loop, the starting crew's names | `__main__` |
 
 ## One day, step by step
 
@@ -87,3 +103,4 @@ Code never gets ahead of CONTRACTS.md.
 - `python -m outpost` still runs (once it exists).
 - It follows the import rules and conventions above.
 - It is committed and LOG.md is updated.
+- The "Who owns what" table is still accurate.

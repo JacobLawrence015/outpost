@@ -4,7 +4,7 @@ Update this after every module. Paste it into a session when the AI needs to kno
 
 ## Status
 
-Phase 0 (setup) in progress. Modules 1 (`models.py`) and 2 (`tests/helpers.py`) done. Next up: module 3, `content.py`.
+Phase 0 (setup) in progress. Modules 1 (models.py), 2 (tests/helpers.py), 3 (content.py) and 4 (clock.py) done. Next up: module 5, people.py.
 
 ## Roadmap
 
@@ -16,11 +16,11 @@ Tick a box only when the module's tests pass, the whole suite passes, and the wo
 ### Phase 1: Walking skeleton (the simplest working version of every piece)
 - [x] 1. `models.py` and `tests/test_models.py`
 - [x] 2. `tests/helpers.py`
-- [ ] 3. `content.py`, `data/resources.json` and `tests/test_content.py`
-- [ ] 4. `clock.py` and `tests/test_clock.py`
+- [x] 3. `content.py`, `data/resources.json` and `tests/test_content.py`
+- [x] 4. `clock.py` and `tests/test_clock.py`
 - [ ] 5. `people.py` and `tests/test_people.py`
 - [ ] 6. `events.py`, `buildings.py` and `economy.py` as stubs, with tests (one short session)
-- [ ] 7. `engine.py` and `tests/test_engine.py`
+- [ ] 7. `engine.py` (including `new_world`) and `tests/test_engine.py`
 - [ ] 8. `persistence.py` and `tests/test_persistence.py`
 - [ ] 9. `ui.py` and `tests/test_ui.py`
 - [ ] 10. `__main__.py`: the first playable day
@@ -38,7 +38,7 @@ Tick a box only when the module's tests pass, the whole suite passes, and the wo
 - [ ] Colonist personalities and relationships
 - [ ] Raiders and defence
 - [ ] Multiple settlements
-- [ ] Scenarios and scoring
+- [ ] Scenarios and scoring (includes moving the starting colonists and their stats into data, replacing `COLONIST_NAMES` and the `START_*` constants)
 - [ ] Web front end
 
 Each Phase 2 and Phase 3 item starts with a contract change, so update CONTRACTS.md first.
@@ -51,6 +51,8 @@ One row per AI session. "Rounds" is how many times you pasted code or errors bac
 |---|------|--------|--------|-------|-------|-------|
 | 1 | 2026-10-26 | models.py | 0 | 98 | 143 + 295 tests | Shared types and errors per CONTRACTS.md. Tests pin every field's name, order, type and default, plus equality, frozenness, data-only and the error hierarchy. |
 | 2 | 2026-10-26 | tests/helpers.py | 0 | 15 | 76 + 181 tests | make_colonist, make_world, make_content built by hand, no file reads. None = default, {} / () = empty; lists become tuples; resources dicts copied. Tests checked against 16 deliberately broken versions; all caught. |
+| 3 | 2026-10-27 | content.py | 0 | 43 | 141 + 246 tests | load_content(data_dir) reads resources.json into Content in file order. Every bad-data case raises ContentError starting with the file path, then the entry (counted from 1) and its id once checked. Wrong shape counts as wrong type; true/false and 30.0 are not whole numbers. UTF-8, BOM allowed. Added data/resources.json (food, 30). Tests checked against 19 deliberately broken versions; all caught. |
+| 4 | 2026-10-27 | clock.py | 0 | 33 | 44 + 125 tests | DAYS_PER_SEASON = 10; next_date and season_of on a repeating 40-day year (spring, summer, autumn, winter); both raise ValueError for day < 1. Only the value of day is checked, not its type. Season names are private (_SEASONS). Tests check the error type, not the message wording. Tests checked against 6 deliberately broken versions; all caught. |
 
 ## Decisions
 
@@ -59,6 +61,8 @@ One row per AI session. "Rounds" is how many times you pasted code or errors bac
 - D3: One seeded random generator per system per day, so modules cannot disturb each other's randomness and any day can be replayed.
 - D4: All systems see the same start-of-day world.
 - D5: Test files import helpers with `from tests.helpers import ...`. It works with or without `tests/__init__.py`; `from helpers import ...` breaks if one exists.
+- D6: A new game's first world is built by `engine.new_world`; `__main__` supplies the seed and the colonist names. Chosen over a separate `setup.py`, a world builder in `content.py`, or a new-game function in `persistence.py`, to avoid reopening finished modules. If `engine.py` nears 300 lines, split `new_world` out into `setup.py`.
+- D7: Starting colonists are code in v1 (names in `__main__`, stats as `START_*` constants in `engine.py`). They move to data with scenarios.
 
 ## Where it strained (experiment notes)
 
@@ -70,10 +74,16 @@ Record every time the method struggled: a contract drifted from the code, the AI
 | 2026-10-26 | 1 module / 438 lines | Facts other modules need (resources dicts are mutable, deepcopy snapshots, list vs tuple) were only in the chat. | Added a "Notes for modules that use these types" block to the models.py section of CONTRACTS.md. |
 | 2026-10-26 | 2 modules / 695 lines | The helpers contract didn't say how test files import it, or what an empty argument means. | Added a "Use" line to the tests/helpers.py section of CONTRACTS.md. |
 | 2026-10-26 | 2 modules / 695 lines | Every future test file uses the helpers, but the brief only said to paste the models.py section and the module's own section. | Added the tests/helpers.py section to the paste list in PROJECT_BRIEF.md. |
+| 2026-10-27 | 3 modules / 1,082 lines | Brief rule 4 (file path as a comment on line 1) can't work for JSON, which has no comments. | Path went in the heading above the block. Add "for JSON files, put the path in the heading above the block instead" to rule 4 in PROJECT_BRIEF.md. |
+| 2026-10-27 | 3 modules / 1,082 lines | content.py's validation rules (message format, wrong shape counts as wrong type, empty list / empty strings / zero allowed, UTF-8 with BOM) were assumptions only in the chat. buildings.json and events.json will need the same rules. | Not yet fixed. Copy them into the content.py section of CONTRACTS.md. |
+| 2026-10-27 | 3 modules / 1,082 lines | The content.py session saw only the content.py section of CONTRACTS.md, so it reported "no module builds the first World" as a gap. It already exists: engine.new_world(content, seed, colonist_names), module 7. Cost one round trip to the control AI; no code changed. | Added a "Who owns what" table to ARCHITECTURE.md, which every session gets, so ownership is visible without the other modules' sections. |
+| 2026-10-27 | 4 modules / 1,251 lines | The clock.py contract's Raises line didn't say which functions raise ValueError. Settled in the chat (both do). | Changed the Raises line in the clock.py section of CONTRACTS.md to name both functions. |
+| 2026-10-27 | 4 modules / 1,251 lines | Season names exist only inside clock.py, and content.py may only import models. If a data file ever names a season (e.g. a winter-only event), content.py can't check it. | Not yet fixed. Decide when writing the events contract; the names probably move into models. |
+
 ## Size checkpoints
 
 | Checkpoint | Date reached | Modules | Code lines | Tests | What changed at this size |
 |------------|--------------|---------|------------|-------|---------------------------|
-| ~1,000 lines |            |         |            |       |                           |
+| ~1,000 lines | 2026-10-27 | 3 | 284 code + 798 tests | 156 | Nothing broke yet: every session passed first time. Loose ends were docs, not code (see Where it strained). |
 | ~5,000 lines |            |         |            |       |                           |
 | ~15,000 lines |           |         |            |       |                           |

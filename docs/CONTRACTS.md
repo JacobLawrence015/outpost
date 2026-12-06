@@ -139,6 +139,11 @@ Later: `BuildingDef` and `EventDef`, with `Content.buildings` and `Content.event
 **Reads:** `resources.json` in `data_dir`: a list of objects `{"id": str, "name": str, "start_amount": int}`. Extra fields are ignored.
 **Returns:** a `Content` whose `resources` are keyed by id, in file order.
 **Raises:** `ContentError` for a missing file, invalid JSON, a missing or wrongly typed field, a negative `start_amount`, or a duplicate id. The message names the file and the entry.
+**Messages:** every `ContentError` message starts with the file's path. A problem inside an entry then names it as `entry N`, counting from 1 in file order, plus `(id "x")` once the id itself is valid. Example: `data/resources.json: entry 2 (id "water"): missing "start_amount"`. Invalid JSON gives the line and column. Messages are shown to the player as they are.
+**Types:** a top level that isn't a list, or an entry that isn't an object, counts as wrongly typed. `true`/`false` and decimals such as `30.0` are not whole numbers.
+**Allowed:** an empty list (no resources), empty strings for `id` and `name`, and a `start_amount` of 0.
+**Encoding:** files are read as UTF-8, and a UTF-8 byte order mark is allowed. Any other encoding, or any other failure to read the file, raises `ContentError`.
+**Later files:** `buildings.json` and `events.json` follow the same rules.
 **Must not:** keep state, or read anything outside `data_dir`.
 **v1 data:** `data/resources.json` holds one resource: `{"id": "food", "name": "Food", "start_amount": 30}`.
 **Tests must cover:** a valid file; every `ContentError` case above; extra fields ignored; file order preserved. Use `tmp_path` for the test data folders.
@@ -153,7 +158,7 @@ Later: `BuildingDef` and `EventDef`, with `Content.buildings` and `Content.event
 - `next_date(date: Date) -> Date`: the following day.
 - `season_of(date: Date) -> str`: `"spring"`, `"summer"`, `"autumn"` or `"winter"`. Days 1-10 are spring, 11-20 summer, 21-30 autumn, 31-40 winter, then the cycle repeats.
 
-**Raises:** `ValueError` if `date.day` is below 1.
+**Raises:** `ValueError` from both `next_date` and `season_of` if `date.day` is below 1.
 **Tests must cover:** day 1; the first and last day of each season; the wrap from day 40 to day 41 (spring again); a far-future day; the `ValueError` case.
 
 ---
@@ -193,15 +198,16 @@ All three have the same signature as `people`: `propose(world: World, content: C
 ## engine.py
 
 **Purpose:** create a world, run one day, apply changes.
+**Constants:** `START_HEALTH = 100`, `START_HUNGER = 0`, `START_MOOD = 70`.
 **Public:**
-- `new_world(content: Content, seed: int, colonist_names: Sequence[str]) -> World`: day 1; each resource at its `start_amount`; one colonist per name with ids `c1`, `c2`, ... (health 100, hunger 0, mood 70, alive); no buildings. The names may be an empty sequence.
+- `new_world(content: Content, seed: int, colonist_names: Sequence[str]) -> World`: the only place a new game's first world is built. The caller (`__main__`) chooses the seed and the names. Day 1 (`Date(1)`); the given `seed`; each resource in `content.resources` at its `start_amount`, in content order; one colonist per name, in order, with ids `c1`, `c2`, ... and `START_HEALTH`, `START_HUNGER`, `START_MOOD`, alive; no buildings. The names may be an empty sequence.
 - `make_rng(seed: int, day: int, system_name: str) -> random.Random`: returns `random.Random(f"{seed}:{day}:{system_name}")`.
 - `apply_changes(world: World, changes: Sequence[Change]) -> World`: returns a new world and leaves the input untouched. Changes are applied one at a time, in order, with the rules in the table under "Changes" above. It does not move the date.
 - `run_day(world: World, content: Content, orders: Sequence[Order]) -> DayResult`: runs the steps in "One day, step by step" in ARCHITECTURE.md.
 
 **Raises:** `ChangeError` (from `apply_changes`); `OrderError` for any order other than `end_day` (an empty `orders` is treated as `end_day`).
 **Must not:** print, read files, or keep state between calls.
-**Tests must cover:** `new_world`; `make_rng` gives the same sequence for the same arguments and different sequences for different systems or days; each change kind; clamping at both ends; death at health 0 and skipping changes to dead colonists; every `ChangeError` case; `run_day` advances the date by exactly one day; the same inputs give the same `DayResult`; the input world is untouched; with the stub systems, only `people` changes affect the world.
+**Tests must cover:** `new_world` (day 1, the given seed, resources from `start_amount` in content order, colonist ids and starting stats, no buildings, an empty name list); `make_rng` gives the same sequence for the same arguments and different sequences for different systems or days; each change kind; clamping at both ends; death at health 0 and skipping changes to dead colonists; every `ChangeError` case; `run_day` advances the date by exactly one day; the same inputs give the same `DayResult`; the input world is untouched; with the stub systems, only `people` changes affect the world.
 
 ---
 

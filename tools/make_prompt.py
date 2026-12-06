@@ -36,25 +36,41 @@ class Part:
 def read_text(root: Path, rel: str) -> str:
     """Read root/rel as UTF-8, dropping a leading BOM and turning CRLF and CR into LF."""
     path = root / rel
-    if not path.is_file():
-        raise PromptError(f"{rel}: no such file in {root}")
     try:
+        if not path.is_file():
+            raise PromptError(f"{rel}: no such file in {root}")
         return path.read_text(encoding="utf-8-sig")
     except UnicodeDecodeError:
         raise PromptError(f"{rel}: not UTF-8 text") from None
+    except OSError as error:  # no permission, locked by another program, ...
+        raise PromptError(f"{rel}: can't be read ({error.strerror or error})") from None
 
 
-def split_sections(contracts: str) -> list[tuple[str, str]]:
-    """Return (heading text, section text) for each '## ' heading, in file order."""
+def is_heading(line: str) -> bool:
+    """A CONTRACTS.md section heading: a line starting with '## '."""
+    return line.startswith("## ")
+
+
+def split_contracts(contracts: str) -> tuple[str, list[tuple[str, str]]]:
+    """Return CONTRACTS.md's introduction, then (heading text, section text) per heading.
+
+    The introduction is "" when nothing but blank and '---' lines comes before the
+    first heading.
+    """
     lines = contracts.split("\n")
+    starts = [i for i, line in enumerate(lines) if is_heading(line)]
+    intro = lines[: starts[0] if starts else len(lines)]
+    while intro and (intro[-1] == "---" or not intro[-1].strip()):
+        intro.pop()  # the separator between parts stands in for the closing ---
     sections = []
-    for start, line in enumerate(lines):
-        if line.startswith("## "):
-            end = next(
-                (i for i in range(start + 1, len(lines)) if lines[i] == "---"), len(lines)
-            )
-            sections.append((line[3:].strip(), "\n".join(lines[start:end]).rstrip()))
-    return sections
+    for start in starts:
+        end = next(
+            (i for i in range(start + 1, len(lines))
+             if lines[i] == "---" or is_heading(lines[i])),
+            len(lines),
+        )
+        sections.append((lines[start][3:].strip(), "\n".join(lines[start:end]).rstrip()))
+    return "\n".join(intro).rstrip(), sections
 
 
 def find_section(sections: Sequence[tuple[str, str]], name: str) -> tuple[str, str]:
@@ -106,18 +122,20 @@ def build_parts(
     root: Path, names: Sequence[str], file_args: Sequence[str], note: str
 ) -> list[Part]:
     """Read and check everything the prompt needs, in output order. Writes nothing."""
-    parts = [Part(rel, read_text(root, rel).rstrip()) for rel in WHOLE_DOCS]
-    sections = split_sections(read_text(root, CONTRACTS))
+    parts = [Part(label=rel, text=read_text(root, rel).rstrip()) for rel in WHOLE_DOCS]
+    intro, sections = split_contracts(read_text(root, CONTRACTS))
+    if intro:
+        parts.append(Part(label=f"{CONTRACTS} (introduction)", text=intro))
     chosen: list[tuple[str, str]] = []
     for name in (*ALWAYS_SECTIONS, *names):
         section = find_section(sections, name)
         if section not in chosen:
             chosen.append(section)
-    parts += [Part(f"section: {heading}", text) for heading, text in chosen]
+    parts += [Part(label=f"section: {heading}", text=text) for heading, text in chosen]
     for rel in expand_files(root, file_args):
-        parts.append(Part(f"file: {rel}", fenced(rel, read_text(root, rel))))
+        parts.append(Part(label=f"file: {rel}", text=fenced(rel, read_text(root, rel))))
     if note.strip():
-        parts.append(Part("note", note.strip()))
+        parts.append(Part(label="note", text=note.strip()))
     return parts
 
 
@@ -125,8 +143,9 @@ def build_parser() -> argparse.ArgumentParser:
     """The command line described in the contract."""
     parser = argparse.ArgumentParser(
         prog="make_prompt.py",
-        description="Write prompt.md: the brief, the architecture, the models.py and "
-        "tests/helpers.py sections, then the sections, files and note asked for.",
+        description="Write prompt.md: the brief, the architecture, the CONTRACTS.md "
+        "introduction, the models.py and tests/helpers.py sections, then the sections, "
+        "files and note asked for.",
     )
     parser.add_argument(
         "-s", dest="sections", action="append", default=[], metavar="NAME",

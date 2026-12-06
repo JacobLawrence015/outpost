@@ -15,7 +15,8 @@ from typing import Any
 
 import pytest
 
-from outpost.engine import apply_changes, is_game_over, new_world
+from outpost.engine import apply_changes, is_game_over
+from outpost.setup import new_world
 from outpost.models import Building, Change, Colonist
 from tests.helpers import make_colonist, make_content, make_world
 

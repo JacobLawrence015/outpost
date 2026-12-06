@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from outpost import engine, ui
+from outpost import setup
 from outpost.__main__ import (  # importing it must not start a game
     COLONIST_NAMES, DATA_DIR, GAME_OVER_TEXT, LOAD_PROMPT, SAVE_PATH, SAVED_TEXT, main
 )
@@ -45,7 +46,7 @@ def screen(world: World, log: Sequence[str] = ()) -> str:
 
 def new_game(seed: int = 1) -> World:
     """The first world of a new game, as main should build it."""
-    return engine.new_world(CONTENT, seed, COLONIST_NAMES)
+    return setup.new_world(CONTENT, seed, COLONIST_NAMES)
 
 
 def saved_game() -> World:

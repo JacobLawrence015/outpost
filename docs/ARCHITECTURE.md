@@ -43,7 +43,7 @@ Every session gets this file but only some contract sections: the `models.py` an
 |---|---|
 | Load and validate data files, including cross-checks between them | `content` |
 | Create the first `World` for a new game, including starting buildings | `engine.new_world`; from session 15, `setup.new_world` (`__main__` supplies the seed and the colonist names) |
-| Fit a loaded world to the data (add missing resources, refuse unknown ids) | `setup.fit_world` (from session 15), called by `__main__` straight after loading |
+| Fit a loaded world to the data (add missing resources, refuse unknown ids) | `setup.fit_world` (from session 15), called by `__main__` straight after loading (from session 17) |
 | Run one day and apply changes | `engine.run_day`, `engine.apply_changes` |
 | Dates and seasons | `clock` |
 | Colonist needs (food, hunger, health) | `people` |

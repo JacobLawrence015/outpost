@@ -1,9 +1,10 @@
 # outpost/engine.py
-"""Engine: start a new game, run one day, apply changes, check for game over.
+"""Engine: run one day, apply changes, check for game over.
 
 Implements the "engine.py" section of CONTRACTS.md, decisions included, and
 "One day, step by step" in ARCHITECTURE.md. apply_changes enforces the
-change table in the models.py section.
+change table in the models.py section. new_world and the START_ constants
+moved to setup.py in session 15.
 """
 
 import random
@@ -18,16 +19,11 @@ from outpost.models import (
     ChangeError,
     Colonist,
     Content,
-    Date,
     DayResult,
     Order,
     OrderError,
     World,
 )
-
-START_HEALTH = 100  # a new colonist's health
-START_HUNGER = 0  # a new colonist's hunger (0 is full)
-START_MOOD = 70  # a new colonist's mood
 
 # The systems in the order run_day calls them, each with the name that seeds
 # its random generator. propose is looked up on the module at call time, so
@@ -43,38 +39,6 @@ _END_DAY = "end_day"  # the only order the engine accepts in v1
 _COLONIST_FIELDS = ("health", "hunger", "mood")  # what adjust_colonist may change
 _STAT_MIN = 0  # colonist stats are clamped to _STAT_MIN.._STAT_MAX
 _STAT_MAX = 100
-
-
-def new_world(content: Content, seed: int, colonist_names: Sequence[str]) -> World:
-    """Return the first world of a new game.
-
-    Day 1 and the given seed; every resource in content.resources at its
-    start_amount, in content order; one living colonist per name, in order,
-    with ids c1, c2, ... and the START_ stats; no buildings. The names may be
-    empty.
-    """
-    resources = {
-        resource_id: definition.start_amount
-        for resource_id, definition in content.resources.items()
-    }
-    colonists = tuple(
-        Colonist(
-            id=f"c{number}",
-            name=name,
-            health=START_HEALTH,
-            hunger=START_HUNGER,
-            mood=START_MOOD,
-            alive=True,
-        )
-        for number, name in enumerate(colonist_names, start=1)
-    )
-    return World(
-        seed=seed,
-        date=Date(day=1),
-        resources=resources,
-        colonists=colonists,
-        buildings=(),
-    )
 
 
 def make_rng(seed: int, day: int, system_name: str) -> random.Random:

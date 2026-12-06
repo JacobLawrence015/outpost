@@ -255,7 +255,7 @@ All three have the same signature as `people`: `propose(world: World, content: C
 
 ## engine.py
 
-**Purpose:** create a world, run one day, apply changes, say when the game is over. (In session 15, `new_world` and the `START_*` constants move to `setup.py`; until then they live here.)
+**Purpose:** run one day, apply changes, say when the game is over. (Since session 15, `new_world` and the `START_*` constants live in `setup.py`. The Constants line, the `new_world` bullet and its "Decided" line below still describe them, because the setup.py section points back to them.)
 **Constants:** `START_HEALTH = 100`, `START_HUNGER = 0`, `START_MOOD = 70`.
 **Public:**
 - `new_world(content: Content, seed: int, colonist_names: Sequence[str]) -> World`: the only place a new game's first world is built. The caller (`__main__`) chooses the seed and the names. Day 1 (`Date(1)`); the given `seed`; each resource in `content.resources` at its `start_amount`, in content order; one colonist per name, in order, with ids `c1`, `c2`, ... and `START_HEALTH`, `START_HUNGER`, `START_MOOD`, alive; no buildings. The names may be an empty sequence.
@@ -303,6 +303,13 @@ All three have the same signature as `people`: `propose(world: World, content: C
 **Must not:** print, read files, keep state, or use randomness.
 **Moving `new_world`:** `engine.py` loses `new_world` and the `START_*` constants, with no re-export. Every reference to `new_world` or the `START_*` constants through `engine`, in any file (`__main__.py`, `tests/test_end_to_end.py`, `tests/test_main*.py`, other engine tests), switches to `setup`; only those lines change. The `new_world` tests move from `tests/test_engine_new_world.py` to `tests/test_setup.py` (split by topic if long). The end-to-end saved result must not change: the starting hydroponics bay now exists, but `buildings` is still a stub and the record has no buildings field.
 **Tests must cover:** everything the old `new_world` tests covered; starting buildings (none when `content.buildings` is empty, counts and ids across two types, a `start_count` of 0, ids past `b9`); `fit_world` with an exact match (an equal world back), one missing resource (added at 0, at the end), several missing (content order), an unknown resource, an unknown building type, and the input left untouched.
+**Tests live in:** `tests/test_setup_new_world.py` (the starting stats, `new_world` and starting buildings, plus the checks that `engine` no longer has them and that `setup` imports only `models`) and `tests/test_setup_fit_world.py` (`fit_world`).
+**Decided in the setup session** (the contract was silent on these):
+- A building's `type_id` is its key in `content.buildings`, as resource ids come from the `content.resources` keys. `new_world` trusts `content` to have checked `start_count`.
+- Building ids start at `b1` whatever the number of colonists; colonist and building ids are numbered separately.
+- `fit_world` reports only the first mismatch: unknown resources first, in the world's order, then unknown building types, in the world's order.
+- The building message names the building's id and type: `the save doesn't match the data: building "b2" has type "greenhouse", which isn't in buildings.json`. The resource message is the example above, word for word.
+- `fit_world` always returns a new `World` with its own `resources` dict, even when nothing was missing. It checks ids only; amounts and the game's rules stay with `persistence`.
 
 ---
 

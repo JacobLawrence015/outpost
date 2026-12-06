@@ -3,7 +3,7 @@
 
 Implements the "End-to-end test (tests/test_end_to_end.py)" section of CONTRACTS.md.
 
-The run uses the real modules and the real data/ files: engine.new_world with
+The run uses the real modules and the real data/ files: setup.new_world with
 seed 1 and the starting crew from outpost.__main__, then engine.run_day 30
 times, carrying on after game over. Every day goes into the record, and the
 record must match tests/expected/end_to_end_seed1.json exactly: the same
@@ -29,6 +29,7 @@ from typing import Any
 import pytest
 
 from outpost import engine
+from outpost import setup
 from outpost.__main__ import COLONIST_NAMES
 from outpost.content import load_content
 from outpost.models import DayResult
@@ -56,7 +57,7 @@ Record = list[dict[str, Any]]
 def _run_thirty_days() -> Record:
     """Play the real game for 30 days from seed 1 and record every day."""
     content = load_content(DATA_DIR)
-    world = engine.new_world(content, SEED, COLONIST_NAMES)
+    world = setup.new_world(content, SEED, COLONIST_NAMES)
     record: Record = []
     for _ in range(DAYS):  # carries on after game over
         day_run = world.date.day

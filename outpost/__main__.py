@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 from outpost import engine, ui
+from outpost import setup
 from outpost.content import load_content
 from outpost.models import Content, Order, OutpostError, World
 from outpost.persistence import load_world, save_world
@@ -52,7 +53,7 @@ def _first_world(content: Content, save_path: Path, seed: int | None) -> World:
         return load_world(save_path)
     if seed is None:
         seed = random.randrange(_SEED_LIMIT)
-    return engine.new_world(content, seed, COLONIST_NAMES)
+    return setup.new_world(content, seed, COLONIST_NAMES)
 
 
 def _play(world: World, content: Content, save_path: Path) -> None:

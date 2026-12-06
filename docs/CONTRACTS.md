@@ -259,6 +259,34 @@ All three have the same signature as `people`: `propose(world: World, content: C
 
 
 **Tests must cover:** `render` includes the day, season, each resource, each living colonist's numbers, "dead" for dead colonists, and every log line; `render` with no colonists and no log; every `parse_command` case; `show` and `ask` using pytest's `capsys` and `monkeypatch`.
+**Decided before the ui session** (the contract was silent on these):
+- Constants: `PROMPT = "> "` and `HELP_TEXT = "Commands: Enter or e = end the day, s = save, q = quit"`. `__main__` shows `HELP_TEXT` for an unknown command and passes `PROMPT` to `ask`. `HELP_TEXT` must mention the short form of every command `parse_command` accepts (`e`, `s`, `q`); a test checks this.
+- `render` returns its lines joined with `"\n"`, with no trailing newline, laid out like this:
+
+```
+Day 3 (spring)
+
+Resources
+  Food: 27
+
+Colonists
+  Ava: health 100, hunger 20, mood 70
+  Ben: dead
+
+Log
+  Not enough food for everyone today.
+```
+
+- The header is `Day N (season)`, with the season in lower case from `clock.season_of`. A `ValueError` from `clock` is not caught.
+- Resources are listed in `world.resources` order as `  <name>: <amount>`, where the name comes from `content.resources[id].name`, or the id if `content` doesn't have it. Colonists are listed in `world.colonists` order. A dead colonist shows as `  <name>: dead`.
+- The Resources and Colonists sections always appear, and an empty one shows `  (none)`. The Log section appears only if there are log lines, one indented line each.
+- `parse_command` strips surrounding whitespace (so a line of spaces counts as empty and gives `end_day`), compares in lower case, and returns orders with empty `target` and `args`. `"end day"` and any other unlisted text give `None`.
+- `show` prints the text followed by a newline. `ask` prints the prompt, reads one line and returns it without the newline. If input has been closed (`EOFError`), it returns `"quit"` so the game exits cleanly. Other exceptions, such as Ctrl+C, are not caught.
+**Decided in the ui session:**
+- `render` shows what it's given without checking it. Only `world.resources` are listed (content only supplies names), a resource at 0 still gets its line, numbers aren't clamped, and each log line is printed as-is after two spaces.
+- `alive` alone decides "dead": health 0 but alive shows the numbers; `alive=False` shows "dead" whatever the health.
+- On closed input, `ask` returns `"quit"` straight after the prompt and prints no newline of its own.
+- The `HELP_TEXT` test looks for each short form as a separate word.
 
 ---
 

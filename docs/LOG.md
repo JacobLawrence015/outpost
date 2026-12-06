@@ -4,7 +4,7 @@ Update this after every module. Paste it into a session when the AI needs to kno
 
 ## Status
 
-Phase 0 (setup) in progress. Modules 1 (models.py), 2 (tests/helpers.py), 3 (content.py), 4 (clock.py), 5 (people.py), 6 (the events.py, buildings.py and economy.py stubs), 7 (engine.py) and 8 (persistence.py) done. Next up: module 9, ui.py.
+Phase 0 (setup) in progress. Modules 1 (models.py), 2 (tests/helpers.py), 3 (content.py), 4 (clock.py), 5 (people.py), 6 (the events.py, buildings.py and economy.py stubs), 7 (engine.py), 8 (persistence.py) and 9 (ui.py) done. Next up: module 10, __main__.py.
 
 ## Roadmap
 
@@ -22,7 +22,7 @@ Tick a box only when the module's tests pass, the whole suite passes, and the wo
 - [x] 6. `events.py`, `buildings.py` and `economy.py` as stubs, with tests (one short session)
 - [x] 7. `engine.py` (including `new_world`) and `tests/test_engine.py`
 - [x] 8. `persistence.py` and `tests/test_persistence.py`
-- [ ] 9. `ui.py` and `tests/test_ui.py`
+- [x] 9. `ui.py` and `tests/test_ui.py`
 - [ ] 10. `__main__.py`: the first playable day
 - [ ] 11. End-to-end test: a seeded 30-day run compared with a saved result
 
@@ -57,6 +57,7 @@ One row per AI session. "Rounds" is how many times you pasted code or errors bac
 | 6 | 2026-10-27 | events.py, buildings.py, economy.py (stubs) | 0 | 15 | 86 + 192 tests | Each propose(world, content, rng) returns a new empty list for any world; arguments unused, no argument checks, never draws from rng. 5 tests per module: empty for default and no-colonist worlds, new list per call (a shared list would leak), world and content untouched (deepcopy), same seed gives same changes; one call uses keywords to pin the parameter names. Making any stub real will change the end-to-end 30-day result on purpose. Tests checked against 21 deliberately broken versions (7 per module); all caught. |
 | 7 | 2026-10-27 | engine.py | 0 | 91 | 239 + 735 tests | new_world, make_rng, apply_changes, run_day. apply_changes enforces every column of the change table (adjust_resource field "", log target/field "" and amount 0), applies one change at a time with clamping in between, kills at health 0, skips dead colonists, and checks a change before skipping it. run_day checks orders first, gives each system its own rng named after its module, and lists every change in `applied`, skipped ones included. Errors give the index and source. 8 silent contract points decided and added to CONTRACTS.md. Tests split into four files to stay under 300 lines; system wiring tested with monkeypatched fakes. The v1 test fails on purpose when a stub gets real behaviour. Passed on Python 3.13 and 3.15b4. Tests checked against 31 deliberately broken versions; all caught. |
 | 8 | 2026-10-28 | persistence.py | 0 | 122 | 302 + 699 tests | save_world and load_world, JSON with format_version 1. Saves go through a temporary file in the same folder, flushed to disk, then replace the real file, so a failed or interrupted save (even Ctrl+C) leaves the old save and no temporary file. LF line endings and a final newline, so a save is the same bytes on Windows and Linux. save_world runs load_world's checks first and raises ValueError on a rule-breaking world, so every save can be loaded. load_world is as strict as content.py and also checks the game's rules: day 1 or more, amounts 0 or more, colonist values 0 to 100, alive true/false, unique ids. Every SaveFileError starts with the path, names the place counting from 1, and ends with the bad value. JSON too big for Python to read also raises SaveFileError. Tests split into three files to stay under 300 lines. Passed on Python 3.10, 3.11, 3.12, 3.13 and 3.15b4 (Linux). Tests checked against 27 deliberately broken versions; all caught. |
+| 9 | 2026-10-29 | ui.py | 0 | 96 | 127 + 551 tests | render, parse_command, show, ask, PROMPT and HELP_TEXT per contract and the "Decided before" block. render shows what it's given without checking: only the world's resources (content just names them), zero amounts included, log lines as-is after two spaces; `alive` alone decides "dead". parse_command is a fixed match on strip().lower(). ask returns "quit" on closed input and prints nothing extra; Ctrl+C and other errors pass through. The HELP_TEXT test checks e, s and q as separate words, since a plain letter check passes on "Commands" alone. Tests split into tests/test_ui_render.py and tests/test_ui_commands.py to stay under 300 lines. Passed on Python 3.11, 3.12 and 3.13 (Linux); 3.10 syntax checked only. Tests checked against 45 deliberately broken versions; all caught (a 46th couldn't change behaviour). |
 
 ## Decisions
 
@@ -98,6 +99,8 @@ Record every time the method struggled: a contract drifted from the code, the AI
 | 2026-10-28 | 8 modules / 3,924 lines | The persistence contract was silent on a few points even after the "Decided before" block: what save_world does with a rule-breaking world, the exact message wording and place names, line endings, and JSON that Python can't read (huge numbers, deep nesting). All decided in the chat. | Pasted the "Decided in the persistence session" block into the persistence.py section of CONTRACTS.md. |
 | 2026-10-28 | 8 modules / 3,924 lines | The AI's environment runs Linux, not Windows, so the tests were never run on the system they're for. Windows words "folder instead of a file" errors differently, so those two tests only check the start of the message. | Run the whole suite on Windows before ticking. |
 | 2026-10-28 | 8 modules / 3,924 lines | Two jobs have no owner in "Who owns what": creating a saves folder (save_world doesn't create folders), and checking that a loaded save's resource ids exist in data/ (persistence may only import models). | Not yet fixed. Settle both before module 10 (`__main__.py`) uses persistence: probably the saves folder → `__main__`, the resource check → `engine` or `__main__`. |
+| 2026-10-29 | 9 modules / 4,602 lines | The agreed check "HELP_TEXT must mention e, s and q" would have proved nothing if written the obvious way: the letters e and s are inside "Commands". Caught by the AI before writing the test. | Test matches whole words. Agreed tests that check text need saying how, not just what. |
+| 2026-10-29 | 9 modules / 4,602 lines | The AI's environment could no longer download packages or Python versions, so ui ran only on 3.11 to 3.13, where module 8 had also covered 3.10 and 3.15b4. What the AI can test changes from session to session. | Run the whole suite on Windows before ticking (already the rule), and record in each row which versions the AI actually ran. |
 
 ## Size checkpoints
 

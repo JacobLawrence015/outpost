@@ -1,18 +1,19 @@
 # tests/test_ui_render.py
 """Tests for ui.render: the screen layout.
 
-Covers the render part of the "ui.py" section of CONTRACTS.md, including the
-layout decided before the ui session. The prompt, help text, parse_command,
-show and ask are tested in tests/test_ui_commands.py.
+Covers the render part of the "ui.py" section of CONTRACTS.md, as changed in
+session 16; the Buildings rules are in tests/test_ui_render_buildings.py.
+Whole-screen tests set their own buildings instead of using make_world's.
 """
 
 import copy
 from collections.abc import Sequence
+from dataclasses import replace
 
 import pytest
 
 from outpost import clock
-from outpost.models import Content, Date, ResourceDef
+from outpost.models import Building, BuildingDef, Content, Date, ResourceDef
 from outpost.ui import render
 from tests.helpers import make_colonist, make_content, make_world
 
@@ -49,14 +50,22 @@ def test_render_matches_the_agreed_layout() -> None:
             make_colonist(id="c2", name="Ben", health=0, alive=False),
         ],
     )
+    world = replace(world, buildings=(Building(id="b1", type_id="hydroponics"),))
+    hydroponics = BuildingDef(
+        id="hydroponics", name="Hydroponics bay", produces={}, upkeep={}, start_count=0
+    )
+    content = replace(make_content(), buildings={"hydroponics": hydroponics})
     log = ("Not enough food for everyone today.",)
 
-    assert render(world, make_content(), log) == "\n".join(
+    assert render(world, content, log) == "\n".join(
         [
             "Day 3 (spring)",
             "",
             "Resources",
             "  Food: 27",
+            "",
+            "Buildings",
+            "  Hydroponics bay: 1",
             "",
             "Colonists",
             "  Ava: health 100, hunger 20, mood 70",
@@ -69,7 +78,7 @@ def test_render_matches_the_agreed_layout() -> None:
 
 
 def test_render_with_no_colonists_and_no_log() -> None:
-    world = make_world(colonists=())
+    world = replace(make_world(colonists=()), buildings=())
 
     assert render(world, make_content(), ()) == "\n".join(
         [
@@ -78,6 +87,9 @@ def test_render_with_no_colonists_and_no_log() -> None:
             "Resources",
             "  Food: 30",
             "",
+            "Buildings",
+            "  (none)",
+            "",
             "Colonists",
             "  (none)",
         ]
@@ -85,13 +97,16 @@ def test_render_with_no_colonists_and_no_log() -> None:
 
 
 def test_render_with_no_resources_no_colonists_and_no_log() -> None:
-    world = make_world(resources={}, colonists=())
+    world = replace(make_world(resources={}, colonists=()), buildings=())
 
     assert render(world, make_content(), ()) == "\n".join(
         [
             "Day 1 (spring)",
             "",
             "Resources",
+            "  (none)",
+            "",
+            "Buildings",
             "  (none)",
             "",
             "Colonists",

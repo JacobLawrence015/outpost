@@ -405,6 +405,14 @@ Log
 
 - `parse_yes_no(text: str) -> bool`: `True` for `y` or `yes` in any case, ignoring surrounding spaces; `False` for anything else.
 - **Tests must cover:** the new layout; the Buildings section with none, one type, two types with counts, and an unknown type shown by its id; every `parse_yes_no` case. `tests/test_main*.py` builds its expected screens from the real `render`, so it should keep passing. If it doesn't, stop and say so rather than editing it.
+**Decided in session 16:**
+- A type's count is how many entries in `world.buildings` have that `type_id`. Building ids aren't looked at or checked, so a repeated id is still counted (`render` shows what it's given).
+- Lines are per `type_id`, never merged by name: two types that share a name each get their own line.
+- Only types in `world.buildings` get a line. Content only supplies the names, as it does for resources, so there are no `X: 0` lines.
+- `parse_yes_no` uses `strip()` then `lower()`, exactly as `parse_command` does, so any surrounding whitespace is ignored, not only spaces. A blank line is no (unlike `parse_command`, where it ends the day), and so is the `"quit"` that `ask` returns on closed input.
+- `ui` has no yes/no prompt text: whoever asks the question writes it. `HELP_TEXT` is unchanged, since `y` and `yes` aren't commands.
+
+**Tests live in:** `tests/test_ui_render.py` (whole screen, header, resources, colonists, log), `tests/test_ui_render_buildings.py` (the Buildings section), `tests/test_ui_yes_no.py` (`parse_yes_no`) and `tests/test_ui_commands.py` (`PROMPT`, `HELP_TEXT`, `parse_command`, `show`, `ask`).
 
 ---
 

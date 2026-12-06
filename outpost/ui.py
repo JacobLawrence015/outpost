@@ -1,32 +1,19 @@
 # outpost/ui.py
 """Text screens and command parsing for Outpost.
 
-Implements the "ui.py" section of CONTRACTS.md, including the points decided
-before the ui session.
+Implements the "ui.py" section of CONTRACTS.md: the points decided before and
+in the ui session, and the "(session 16)" block (the Buildings section and
+yes/no answers). The screen layout is the one shown there.
 
 This is the only module allowed to print or read input, and only show() and
-ask() do either. render() and parse_command() just turn values into text and
-text into values, so they can be tested without a console.
-
-render() lays the screen out like this. Lines are joined with newlines, with
-no newline at the end, and the Log section appears only when there are log
-lines:
-
-    Day 3 (spring)
-
-    Resources
-      Food: 27
-
-    Colonists
-      Ava: health 100, hunger 20, mood 70
-      Ben: dead
-
-    Log
-      Not enough food for everyone today.
+ask() do either. render(), parse_command() and parse_yes_no() just turn
+values into text and text into values, so they can be tested without a
+console.
 
 Imports only models and clock from the project.
 """
 
+from collections import Counter
 from collections.abc import Sequence
 
 from outpost import clock
@@ -36,29 +23,35 @@ PROMPT = "> "
 HELP_TEXT = "Commands: Enter or e = end the day, s = save, q = quit"
 
 _INDENT = "  "  # in front of every line inside a section
-_EMPTY = "(none)"  # what an empty Resources or Colonists section shows
+_EMPTY = "(none)"  # what an empty Resources, Buildings or Colonists section shows
 
 
 # --- Screens ------------------------------------------------------------------
 
 
 def render(world: World, content: Content, log: Sequence[str]) -> str:
-    """Return the whole screen as text, laid out as in this module's docstring.
+    """Return the whole screen as text, laid out as in CONTRACTS.md.
 
-    Resources are named from `content`, falling back to the id. A colonist
-    whose `alive` is False shows as "dead", whatever their health says. A
-    ValueError from clock.season_of (day below 1) is not caught.
+    Resources and building types are named from `content`, falling back to
+    their ids. A colonist whose `alive` is False shows as "dead", whatever
+    their health says. A ValueError from clock.season_of (day below 1) is not
+    caught.
     """
     header = f"Day {world.date.day} ({clock.season_of(world.date)})"
     resources = [
         f"{_resource_name(resource_id, content)}: {amount}"
         for resource_id, amount in world.resources.items()
     ]
+    buildings = [
+        f"{_building_name(type_id, content)}: {count}"
+        for type_id, count in _building_counts(world).items()
+    ]
     colonists = [_colonist_text(colonist) for colonist in world.colonists]
     log_lines = list(log)
 
     lines = [header]
     lines += _section("Resources", resources or [_EMPTY])
+    lines += _section("Buildings", buildings or [_EMPTY])
     lines += _section("Colonists", colonists or [_EMPTY])
     if log_lines:  # no log leaves the whole section out, rather than "(none)"
         lines += _section("Log", log_lines)
@@ -76,6 +69,21 @@ def _resource_name(resource_id: str, content: Content) -> str:
     return resource_id if definition is None else definition.name
 
 
+def _building_counts(world: World) -> Counter[str]:
+    """Return how many buildings of each type id the world has.
+
+    Counted by type id, so two types that share a name still count apart.
+    A Counter keeps the type ids in order of first appearance.
+    """
+    return Counter(building.type_id for building in world.buildings)
+
+
+def _building_name(type_id: str, content: Content) -> str:
+    """Return the type's name from `content`, or the type id if content lacks it."""
+    definition = content.buildings.get(type_id)
+    return type_id if definition is None else definition.name
+
+
 def _colonist_text(colonist: Colonist) -> str:
     """Return a colonist's line without its indent, e.g. "Ben: dead"."""
     if not colonist.alive:
@@ -86,7 +94,7 @@ def _colonist_text(colonist: Colonist) -> str:
     )
 
 
-# --- Commands -----------------------------------------------------------------
+# --- Commands and yes/no answers ----------------------------------------------
 
 
 def parse_command(text: str) -> Order | None:
@@ -104,6 +112,16 @@ def parse_command(text: str) -> Order | None:
             return Order(kind="quit")
         case _:
             return None
+
+
+def parse_yes_no(text: str) -> bool:
+    """Return True if the player answered "y" or "yes", otherwise False.
+
+    Surrounding whitespace and case are ignored, as in parse_command. Anything
+    else is a no, including a blank line and the "quit" that ask() returns
+    once input is closed.
+    """
+    return text.strip().lower() in ("y", "yes")
 
 
 # --- Console: the only print and input in Outpost -----------------------------

@@ -1,0 +1,4 @@
+# tests/expected/.gitattributes
+# Keep saved test results exactly as the tests write them (LF line endings),
+# even when Git is set to convert line endings, as Git for Windows usually is.
+*.json text eol=lf

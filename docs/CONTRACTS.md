@@ -328,3 +328,23 @@ Log
 - `seed` only affects a new game. A loaded game keeps the seed stored in its save.
 - An order kind `__main__` doesn't handle gets `HELP_TEXT`, like an unknown command, and is never sent to the engine.
 - The tests compare the whole output with an exact transcript, so they rely on `ui.show` adding one newline and `ui.ask` printing its prompt with no newline.
+
+---
+
+## End-to-end test (tests/test_end_to_end.py)
+
+**Purpose:** prove the real pieces work together over 30 days, and catch any change in game behaviour.
+**Run:** load the real data with `load_content(Path(__file__).resolve().parent.parent / "data")`, start with `engine.new_world(content, 1, COLONIST_NAMES)` (`COLONIST_NAMES` imported from `outpost.__main__`), then call `engine.run_day(world, content, ())` 30 times, feeding each result's world into the next call. It keeps going after game over.
+**Record:** one entry per day run, taken from the world after that day: `{"day": <the day that was run>, "resources": {...}, "colonists": [{"id", "health", "hunger", "mood", "alive"}, ...], "log": [...], "game_over": <engine.is_game_over>}`.
+**Expected result:** `tests/expected/end_to_end_seed1.json`, a JSON list of the 30 entries, written as UTF-8 with 2-space indentation, LF line endings and a final newline.
+**Compare:** the test compares the record with the file exactly. On a mismatch, the failure names the first day and field that differ.
+**Updating:** with the environment variable `OUTPOST_UPDATE_EXPECTED=1` set, the test writes the file instead of comparing, and passes. If the file is missing, the test fails and says how to create it. Every update is logged in LOG.md with the reason; never update it just to make a failure go away.
+**Must not:** read or write anything except `data/` and the expected file, or use `ui` or the console.
+**Tests:** the 30-day comparison; running the 30 days twice gives identical records; the record has exactly 30 entries.
+**Decided in the end-to-end session** (the contract was silent on these):
+- `"day"` is the world's `date.day` just before `run_day`, so 1 to 30. The other fields come from `result.world`, and `log` from `result.log`.
+- "Exactly" means the data: same values, JSON types (`1`, `1.0`, `true` differ) and order, including resource order. Whitespace, line endings and a UTF-8 BOM in the file are ignored.
+- Update mode is on only when `OUTPOST_UPDATE_EXPECTED` is `1`, ignoring surrounding spaces. It creates `tests/expected/` if missing and raises a pytest warning saying the file was rewritten.
+- Non-ASCII text is written as UTF-8 characters, not `\u` escapes.
+- A damaged expected file fails with a message naming the `git checkout` command that restores it.
+- `tests/expected/.gitattributes` holds `*.json text eol=lf`.

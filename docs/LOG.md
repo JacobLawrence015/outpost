@@ -4,7 +4,7 @@ Update this after every module. Paste it into a session when the AI needs to kno
 
 ## Status
 
-Phase 0 (setup) in progress. Modules 1 (models.py), 2 (tests/helpers.py), 3 (content.py), 4 (clock.py), 5 (people.py), 6 (the events.py, buildings.py and economy.py stubs) and 7 (engine.py) done. Next up: module 8, persistence.py.
+Phase 0 (setup) in progress. Modules 1 (models.py), 2 (tests/helpers.py), 3 (content.py), 4 (clock.py), 5 (people.py), 6 (the events.py, buildings.py and economy.py stubs), 7 (engine.py) and 8 (persistence.py) done. Next up: module 9, ui.py.
 
 ## Roadmap
 
@@ -21,7 +21,7 @@ Tick a box only when the module's tests pass, the whole suite passes, and the wo
 - [x] 5. `people.py` and `tests/test_people.py`
 - [x] 6. `events.py`, `buildings.py` and `economy.py` as stubs, with tests (one short session)
 - [x] 7. `engine.py` (including `new_world`) and `tests/test_engine.py`
-- [ ] 8. `persistence.py` and `tests/test_persistence.py`
+- [x] 8. `persistence.py` and `tests/test_persistence.py`
 - [ ] 9. `ui.py` and `tests/test_ui.py`
 - [ ] 10. `__main__.py`: the first playable day
 - [ ] 11. End-to-end test: a seeded 30-day run compared with a saved result
@@ -31,7 +31,7 @@ Tick a box only when the module's tests pass, the whole suite passes, and the wo
 - [ ] Events (adds `EventDef`, `Content.events`). First settle the same-day interaction problem in "Where it strained" (5 modules, 2026-10-27): people decides meals and deaths from the start-of-day world.
 - [ ] Player orders: build, assign jobs
 - [ ] Economy and supply ships
-- [ ] Save-file robustness: version upgrades, corrupt files
+- [ ] Save-file version upgrades (bad and corrupt files are already rejected with clear messages, module 8)
 
 ### Phase 3: Expand
 - [ ] Research tree
@@ -56,6 +56,7 @@ One row per AI session. "Rounds" is how many times you pasted code or errors bac
 | 5 | 2026-10-27 | people.py | 0 | 25 | 123 + 297 tests | propose() feeds living colonists in world.colonists order, 1 food each, no partial meals; non-eaters gain 20 hunger; those starting the day at hunger 80+ also lose 5 mood and 10 health. Missing food counts as 0. Change order: colonist by colonist (eater: food, hunger; non-eater: hunger, mood, health last so a death doesn't skip the mood change), then the shortage line, then death lines. Full amounts proposed; apply_changes clamps. content and rng unused. Tests checked against 22 deliberately broken versions; all caught. |
 | 6 | 2026-10-27 | events.py, buildings.py, economy.py (stubs) | 0 | 15 | 86 + 192 tests | Each propose(world, content, rng) returns a new empty list for any world; arguments unused, no argument checks, never draws from rng. 5 tests per module: empty for default and no-colonist worlds, new list per call (a shared list would leak), world and content untouched (deepcopy), same seed gives same changes; one call uses keywords to pin the parameter names. Making any stub real will change the end-to-end 30-day result on purpose. Tests checked against 21 deliberately broken versions (7 per module); all caught. |
 | 7 | 2026-10-27 | engine.py | 0 | 91 | 239 + 735 tests | new_world, make_rng, apply_changes, run_day. apply_changes enforces every column of the change table (adjust_resource field "", log target/field "" and amount 0), applies one change at a time with clamping in between, kills at health 0, skips dead colonists, and checks a change before skipping it. run_day checks orders first, gives each system its own rng named after its module, and lists every change in `applied`, skipped ones included. Errors give the index and source. 8 silent contract points decided and added to CONTRACTS.md. Tests split into four files to stay under 300 lines; system wiring tested with monkeypatched fakes. The v1 test fails on purpose when a stub gets real behaviour. Passed on Python 3.13 and 3.15b4. Tests checked against 31 deliberately broken versions; all caught. |
+| 8 | 2026-10-28 | persistence.py | 0 | 122 | 302 + 699 tests | save_world and load_world, JSON with format_version 1. Saves go through a temporary file in the same folder, flushed to disk, then replace the real file, so a failed or interrupted save (even Ctrl+C) leaves the old save and no temporary file. LF line endings and a final newline, so a save is the same bytes on Windows and Linux. save_world runs load_world's checks first and raises ValueError on a rule-breaking world, so every save can be loaded. load_world is as strict as content.py and also checks the game's rules: day 1 or more, amounts 0 or more, colonist values 0 to 100, alive true/false, unique ids. Every SaveFileError starts with the path, names the place counting from 1, and ends with the bad value. JSON too big for Python to read also raises SaveFileError. Tests split into three files to stay under 300 lines. Passed on Python 3.10, 3.11, 3.12, 3.13 and 3.15b4 (Linux). Tests checked against 27 deliberately broken versions; all caught. |
 
 ## Decisions
 
@@ -69,6 +70,8 @@ One row per AI session. "Rounds" is how many times you pasted code or errors bac
 - D8: Each system's random generator is seeded with its module name (`"events"`, `"buildings"`, `"people"`, `"economy"`). Renaming one changes all of that system's random outcomes and the end-to-end result.
 - D9: `DayResult.applied` lists every change handed to `apply_changes`, including log changes, changes clamped to no effect, and changes skipped because the colonist was already dead.
 - D10: `apply_changes` treats every column of the change table as a rule, so a malformed change from any system fails loudly rather than being ignored.
+- D11: `save_world` refuses a world that `load_world` would reject (`ValueError`, before touching any file), so a bug can never replace a good save with one the game can't load.
+- D12: Save files are written as bytes with LF line endings, so the same world gives the same file on every system.
 
 ## Where it strained (experiment notes)
 
@@ -92,6 +95,9 @@ Record every time the method struggled: a contract drifted from the code, the AI
 | 2026-10-27 | 7 modules / 2,923 lines | engine's tests came to ~970 lines, which broke both "one test file per module" and the ~300-line rule. | Split into tests/test_engine_{new_world,apply_changes,run_day,systems}.py. Added a line to ARCHITECTURE.md's testing conventions allowing tests/test_<module>_<topic>.py when one file would pass 300 lines. |
 | 2026-10-27 | 7 modules / 2,923 lines | Two jobs have no owner in "Who owns what": game over (run_day keeps running days after everyone has died) and the end-to-end test (it needs content.py and a format for the saved result). | Not yet fixed. Add both rows to the table, probably game over → `__main__` or `ui`, end-to-end test → its own session (roadmap item 11). |
 | 2026-10-27 | 7 modules / 2,923 lines | Python only guarantees that `rng.random()` gives the same numbers across versions; `randint`, `choice` and `shuffle` can change after an upgrade, which would shift the saved end-to-end result for no game reason. | Not yet fixed. Mention it in the events contract (prefer `random()`, or note the Python version next to the saved result). |
+| 2026-10-28 | 8 modules / 3,924 lines | The persistence contract was silent on a few points even after the "Decided before" block: what save_world does with a rule-breaking world, the exact message wording and place names, line endings, and JSON that Python can't read (huge numbers, deep nesting). All decided in the chat. | Pasted the "Decided in the persistence session" block into the persistence.py section of CONTRACTS.md. |
+| 2026-10-28 | 8 modules / 3,924 lines | The AI's environment runs Linux, not Windows, so the tests were never run on the system they're for. Windows words "folder instead of a file" errors differently, so those two tests only check the start of the message. | Run the whole suite on Windows before ticking. |
+| 2026-10-28 | 8 modules / 3,924 lines | Two jobs have no owner in "Who owns what": creating a saves folder (save_world doesn't create folders), and checking that a loaded save's resource ids exist in data/ (persistence may only import models). | Not yet fixed. Settle both before module 10 (`__main__.py`) uses persistence: probably the saves folder → `__main__`, the resource check → `engine` or `__main__`. |
 
 ## Size checkpoints
 

@@ -280,3 +280,20 @@ def test_refusal_says_what_is_wrong(tmp_path: Path) -> None:
         '"health" must be a whole number from 0 to 100, got 101'
     )
     assert not path.exists()
+
+
+@pytest.mark.parametrize("shown", ["[...]", "{...}"])
+def test_refusal_shows_a_value_too_deep_to_quote(tmp_path: Path, shown: str) -> None:
+    seed: object = None  # nested until json.dumps can't write it on this Python
+    for depth in range(1, 200_001):
+        seed = [seed] if shown == "[...]" else {"x": seed}
+        try:
+            if depth % 1000 == 0:  # every 1000 levels, see if it can be written
+                json.dumps(seed)
+        except RecursionError:
+            break
+    path = tmp_path / SAVE_NAME
+    with pytest.raises(ValueError) as info:  # not a RecursionError (D28)
+        save_world(make_world(seed=seed), path)
+    expected = 'cannot save this world: world: "seed" must be a whole number, got '
+    assert str(info.value) == f"{path}: {expected}{shown}"

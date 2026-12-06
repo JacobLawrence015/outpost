@@ -2,7 +2,7 @@
 
 The exact inputs, outputs and rules of every module. This file is the source of truth: code follows it, never the other way round. To change it, follow "Changing a contract" in ARCHITECTURE.md.
 
-Each section describes the code as it is now. Why it is that way, and when it changed, is in LOG.md (the decisions D1 to D32 and the session log). When a session settles something a section was silent on, the decision goes into that section, in the part it belongs to, replacing any text it contradicts.
+Each section describes the code as it is now. Why it is that way, and when it changed, is in LOG.md (the decisions D1 to D33 and the session log). When a session settles something a section was silent on, the decision goes into that section, in the part it belongs to, replacing any text it contradicts.
 
 Labels: **Stub** means the module returns an empty result and the real behaviour comes later. **Later** means not built yet. **(session N)** marks a contract that session N builds: until then the code doesn't have it, so an earlier session must not build it. **Next time this module is opened** lists small fixes that wait for the module's next session.
 
@@ -174,7 +174,7 @@ Extra fields are ignored in every file.
 **Data:** `data/resources.json` holds one resource, `{"id": "food", "name": "Food", "start_amount": 30}`. `data/buildings.json` holds one building type, `{"id": "hydroponics", "name": "Hydroponics bay", "produces": {"food": 2}, "upkeep": {}, "start_count": 1}`.
 **Tests must cover:** a valid file of each kind; no `buildings.json`; every `ContentError` case above, in each file it applies to; extra fields ignored; file order kept in `resources`, `buildings` and each dict; `food` missing; deep nesting and a huge number in each file. Use `tmp_path` for the test data folders.
 **Tests live in:** `tests/test_content_files.py` (reading rules shared by both files, mostly run once per file), `tests/test_content_resources.py` and `tests/test_content_buildings.py`. `tests/test_content_files.py` is 298 lines: split it before adding to it.
-**Next time this module is opened** (the "Tidy: shared JSON reading" item): switch to `outpost/jsondata.py`. Its "Python can't read this JSON" wording was written without seeing persistence's, so the two may differ: the tidy picks one. Fold the helpers the three test files repeat into `tests/content_helpers.py` (D29).
+**Next time this module is opened** (probably for `events.json`): fold the helpers the three test files repeat into `tests/content_helpers.py` (D29), and split `tests/test_content_files.py` before adding to it. Its read-failure messages are the ones `persistence` uses too (D33), so change them in both or neither. Word the digits message with N from `sys.get_int_max_str_digits()`, as `persistence` does, rather than a fixed 4300 (they only differ if the limit is changed).
 
 ---
 
@@ -280,6 +280,32 @@ Making either one real changes the end-to-end result on purpose (D17).
 
 ---
 
+## persistence.py
+
+**Purpose:** save and load a `World` as JSON.
+**Public:**
+- `save_world(world: World, path: Path) -> None`
+- `load_world(path: Path) -> World`
+
+**File format:** a JSON object `{"format_version": 1, "world": {...}}`. The keys in `world` are the `World` field names: `seed`, `date` (as `{"day": n}`), `resources`, `colonists` (each with `id`, `name`, `health`, `hunger`, `mood`, `alive`) and `buildings` (each with `id`, `type_id`).
+**Saving:**
+- `save_world` first runs the same checks as `load_world`, and raises `ValueError` before touching any file if the world breaks one (D11). So every save can be loaded.
+- It writes UTF-8 with 2-space indentation, non-ASCII characters left as they are, LF line endings and a final newline, so the same world gives the same bytes on every system (D12).
+- It writes to a temporary file in the same folder, flushes it to disk, then replaces the real file. A failed or interrupted save leaves any existing save untouched and no temporary file behind.
+- If it can't write (for example when the folder doesn't exist; it doesn't create folders) it raises `SaveFileError`.
+
+**Loading:**
+- A missing file, invalid JSON, a missing or unknown `format_version`, or a missing or wrongly typed field raises `SaveFileError`, and the message says which.
+- It is as strict as `content.py`. Only whole numbers count as numbers (`true`/`false` and `30.0` are not whole numbers, and `format_version` must be the whole number 1). A top level or `world` that isn't an object counts as wrongly typed. Extra fields are ignored. A UTF-8 byte order mark is allowed. Any other failure to read the file, including JSON that Python can't read (a number with more digits than Python allows, very deep nesting), raises `SaveFileError`.
+- It also checks the rules the game depends on: `date.day` at least 1, resource amounts at least 0, colonist health, hunger and mood from 0 to 100, `alive` true or false, and colonist ids and building ids each unique. A broken rule raises `SaveFileError`.
+- It returns tuples (not lists) for `colonists` and `buildings`, and keeps `resources` in file order.
+- It can't check ids against the data, because `persistence` only imports `models`; `setup.fit_world` does that.
+
+**Messages:** every `SaveFileError` message starts with the file's path, then where the problem is, counting from 1 in file order, and ends with the bad value. Places are named `world:`, `date:`, `resource N (id "x")`, `colonist N (id "x")` and `building N (id "x")`, with nothing extra for the top level. Example: `savegame.json: colonist 2 (id "c2"): "health" must be a whole number from 0 to 100, got 150`. Reading the file uses the same messages as `content.py` (D33), so change them in both or neither: `file not found`; `the file is not UTF-8 text; save it with UTF-8 encoding`; `could not read the file (<reason>)`; `invalid JSON at line L, column C: <reason>`; `Python can't read this JSON: it is nested too deeply` for a `RecursionError`; and `Python can't read this JSON: a number in it has more than N digits` for any other `ValueError` (only Python's digit limit raises one), with N from `sys.get_int_max_str_digits()` at the time. A newer save gives `unknown "format_version" 2 (expected 1)`. A bad value nested too deeply for `json.dumps` to write is shown as `{...}` if it is an object and `[...]` otherwise, so writing a message can never crash (D28). Messages are shown to the player as they are.
+**Save format changes:** any change to the shape of the saved world (a new field on `World`, `Colonist` or `Building`) bumps `format_version`, and older versions are refused with the `unknown "format_version"` message until the "Save-file version upgrades" item (D25); breaking old saves during Phase 2 is accepted. New resources or building types in `data/` don't change the shape: `setup.fit_world` handles them.
+**Tests must cover:** a round trip returns an equal world; every `SaveFileError` case, including both "Python can't read this JSON" messages (the digit one under a limit the test sets, not the default); a deeply nested bad value in a field gives a `SaveFileError`, not a traceback (the depth found at run time); `save_world` refusing a value too deep to quote shows `[...]` or `{...}` (on Python 3.12 and 3.13 only this path reaches the guard); saving over an existing file; a failed save leaving the old file and no temporary file; `save_world` refusing a rule-breaking world; the file contains `format_version` 1; no dict, list or set at module level; `World`, `Date`, `Colonist` and `Building` built with keyword arguments. Use `tmp_path`.
+**Tests live in:** `tests/test_persistence_load_file.py` (reading the file, the top level, JSON Python can't read, the deep-value check and the module checks), `tests/test_persistence_load_world.py` (the fields inside "world") and `tests/test_persistence_save.py` (saving; 299 lines, so split it by topic before adding to it).
+
 ## setup.py
 
 **Purpose:** build a new game's first world, and fit a loaded world to the data.
@@ -307,34 +333,6 @@ Making either one real changes the end-to-end result on purpose (D17).
 
 ---
 
-## persistence.py
-
-**Purpose:** save and load a `World` as JSON.
-**Public:**
-- `save_world(world: World, path: Path) -> None`
-- `load_world(path: Path) -> World`
-
-**File format:** a JSON object `{"format_version": 1, "world": {...}}`. The keys in `world` are the `World` field names: `seed`, `date` (as `{"day": n}`), `resources`, `colonists` (each with `id`, `name`, `health`, `hunger`, `mood`, `alive`) and `buildings` (each with `id`, `type_id`).
-**Saving:**
-- `save_world` first runs the same checks as `load_world`, and raises `ValueError` before touching any file if the world breaks one (D11). So every save can be loaded.
-- It writes UTF-8 with 2-space indentation, non-ASCII characters left as they are, LF line endings and a final newline, so the same world gives the same bytes on every system (D12).
-- It writes to a temporary file in the same folder, flushes it to disk, then replaces the real file. A failed or interrupted save leaves any existing save untouched and no temporary file behind.
-- If it can't write (for example when the folder doesn't exist; it doesn't create folders) it raises `SaveFileError`.
-
-**Loading:**
-- A missing file, invalid JSON, a missing or unknown `format_version`, or a missing or wrongly typed field raises `SaveFileError`, and the message says which.
-- It is as strict as `content.py`. Only whole numbers count as numbers (`true`/`false` and `30.0` are not whole numbers, and `format_version` must be the whole number 1). A top level or `world` that isn't an object counts as wrongly typed. Extra fields are ignored. A UTF-8 byte order mark is allowed. Any other failure to read the file, including JSON that Python can't read (a number over 4,300 digits, very deep nesting), raises `SaveFileError`.
-- It also checks the rules the game depends on: `date.day` at least 1, resource amounts at least 0, colonist health, hunger and mood from 0 to 100, `alive` true or false, and colonist ids and building ids each unique. A broken rule raises `SaveFileError`.
-- It returns tuples (not lists) for `colonists` and `buildings`, and keeps `resources` in file order.
-- It can't check ids against the data, because `persistence` only imports `models`; `setup.fit_world` does that.
-
-**Messages:** every `SaveFileError` message starts with the file's path, then where the problem is, counting from 1 in file order, and ends with the bad value. Places are named `world:`, `date:`, `resource N (id "x")`, `colonist N (id "x")` and `building N (id "x")`, with nothing extra for the top level. Example: `savegame.json: colonist 2 (id "c2"): "health" must be a whole number from 0 to 100, got 150`. Invalid JSON gives the line and column. A newer save gives `unknown "format_version" 2 (expected 1)`. Messages are shown to the player as they are.
-**Save format changes:** any change to the shape of the saved world (a new field on `World`, `Colonist` or `Building`) bumps `format_version`, and older versions are refused with the `unknown "format_version"` message until the "Save-file version upgrades" item (D25); breaking old saves during Phase 2 is accepted. New resources or building types in `data/` don't change the shape: `setup.fit_world` handles them.
-**Tests must cover:** a round trip returns an equal world; every `SaveFileError` case; saving over an existing file; a failed save leaving the old file and no temporary file; `save_world` refusing a rule-breaking world; the file contains `format_version` 1. Use `tmp_path`.
-**Tests live in:** three `tests/test_persistence_*.py` files.
-**Next time this module is opened** (the "Tidy: shared JSON reading" item): switch to `outpost/jsondata.py`; build `World` and the other dataclasses with keyword arguments, not by position; make `_DESCRIBED` a tuple of pairs, so there's no module-level dict; bring the file under 300 lines (it is 302); and check that a bad value nested too deeply to quote back can't crash a message, as it could in `content` (D28).
-
----
 
 ## ui.py
 

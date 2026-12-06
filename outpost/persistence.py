@@ -1,33 +1,14 @@
 # outpost/persistence.py
 """Save a World to a JSON file and load it back.
 
-Implements the "persistence.py" section of CONTRACTS.md.
-
-A save file is a JSON object {"format_version": 1, "world": {...}}. The keys
-inside "world" are World's field names: seed, date ({"day": n}), resources,
-colonists and buildings. It is written as UTF-8 with 2-space indentation,
-non-ASCII characters as they are, LF line endings and a final newline.
-
-save_world writes a temporary file in the same folder, flushes it to the
-disk, then replaces the real file with it, so a failed or interrupted save
-leaves any earlier save as it was and no temporary file behind. It does not
-create folders. A world that breaks a rule load_world checks is refused
-with ValueError before any file is touched, so every save can be loaded.
-
-load_world is as strict as content.py and also checks the rules the game
-depends on. Anything wrong raises SaveFileError. Every message starts with
-the file's path, then says where the problem is, counting from 1 in file
-order, and can be shown to the player as it is, for example:
-
-    savegame.json: colonist 2 (id "c2"): "health" must be a whole number
-    from 0 to 100, got 150
-
-Keeps no state. Imports only models.
+Implements the "persistence.py" section of CONTRACTS.md, which sets the file
+format, the checks and the wording of every message. Keeps no state.
 """
 
 import dataclasses
 import json
 import os
+import sys
 import tempfile
 from collections.abc import Callable
 from contextlib import suppress
@@ -38,12 +19,13 @@ from outpost.models import Building, Colonist, Date, SaveFileError, World
 
 _FORMAT_VERSION = 1  # the only format this version of Outpost reads and writes
 _MAX_SHOWN = 40  # longest bad value quoted back in a message, in characters
-_DESCRIBED = {  # how messages name the JSON kinds a field can need
-    dict: "an object {...}",
-    list: "a list [...]",
-    str: "a string",
-    bool: "true or false",
-}
+_DESCRIBED = (  # how messages name the JSON kinds a field can need
+    (dict, "an object {...}"),
+    (list, "a list [...]"),
+    (str, "a string"),
+    (bool, "true or false"),
+)
+_CANT_READ = "Python can't read this JSON"  # start of the two messages below
 
 _Json = dict[str, object]  # a JSON object, as json.loads returns it
 _T = TypeVar("_T")
@@ -57,11 +39,7 @@ class _Problem(Exception):
 
 
 def save_world(world: World, path: Path) -> None:
-    """Write world to path as a save file, replacing any file already there.
-
-    Raises SaveFileError if the file can't be written. Raises ValueError,
-    before touching any file, if the world breaks a rule load_world checks.
-    """
+    """Write world to path as a save file. Raises ValueError or SaveFileError."""
     data = _world_to_json(world)
     try:
         _parse_world(data)  # the same checks load_world makes
@@ -124,20 +102,27 @@ def _read_json(path: Path) -> object:
     except FileNotFoundError as exc:
         raise SaveFileError(f"{path}: file not found") from exc
     except UnicodeDecodeError as exc:
-        raise SaveFileError(f"{path}: the file is not UTF-8 text") from exc
+        raise SaveFileError(
+            f"{path}: the file is not UTF-8 text; save it with UTF-8 encoding"
+        ) from exc
     except OSError as exc:  # no permission, a folder with this name, ...
         raise SaveFileError(
             f"{path}: could not read the file ({_reason(exc)})"
         ) from exc
     try:
         return json.loads(text)
-    except json.JSONDecodeError as exc:
+    except json.JSONDecodeError as exc:  # caught first: it is a ValueError too
         raise SaveFileError(
             f"{path}: invalid JSON at line {exc.lineno}, column {exc.colno}: "
             f"{exc.msg}"
         ) from exc
-    except (ValueError, RecursionError) as exc:  # a huge number, deep nesting
-        raise SaveFileError(f"{path}: could not read the JSON ({exc})") from exc
+    except RecursionError as exc:
+        raise SaveFileError(f"{path}: {_CANT_READ}: it is nested too deeply") from exc
+    except ValueError as exc:  # json.loads raises no other: Python's digit limit
+        limit = sys.get_int_max_str_digits()
+        raise SaveFileError(
+            f"{path}: {_CANT_READ}: a number in it has more than {limit} digits"
+        ) from exc
 
 
 def _parse_file(data: object) -> World:
@@ -165,7 +150,13 @@ def _parse_world(data: _Json) -> World:
     buildings = _parse_entries(
         _get_as(data, "buildings", "world", list), "building", _parse_building
     )
-    return World(seed, Date(day), resources, colonists, buildings)
+    return World(
+        seed=seed,
+        date=Date(day=day),
+        resources=resources,
+        colonists=colonists,
+        buildings=buildings,
+    )
 
 
 def _parse_resources(data: _Json) -> dict[str, int]:
@@ -239,7 +230,8 @@ def _get_as(data: _Json, key: str, where: str, kind: type[_T]) -> _T:
     """Return data[key], which must be a dict, list, str or bool, as kind says."""
     value = _get(data, key, where)
     if not isinstance(value, kind):
-        raise _problem(where, f'"{key}" must be {_DESCRIBED[kind]}, got {_show(value)}')
+        wanted = next(text for known, text in _DESCRIBED if known is kind)
+        raise _problem(where, f'"{key}" must be {wanted}, got {_show(value)}')
     return value
 
 
@@ -291,7 +283,10 @@ def _wanted(low: int | None, high: int | None) -> str:
 
 def _show(value: object) -> str:
     """Show a value as it is written in JSON, cut short if it is long."""
-    text = json.dumps(value, ensure_ascii=False, default=repr)
+    try:
+        text = json.dumps(value, ensure_ascii=False, default=repr)
+    except RecursionError:  # too deep to write out; the message must not crash
+        text = "{...}" if isinstance(value, dict) else "[...]"
     if len(text) > _MAX_SHOWN:
         text = text[: _MAX_SHOWN - 3] + "..."
     return text

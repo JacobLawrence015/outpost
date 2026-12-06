@@ -4,7 +4,7 @@ Update this after every module. Paste it into a session when the AI needs to kno
 
 ## Status
 
-Phase 0 (setup) in progress. Modules 1 (models.py), 2 (tests/helpers.py), 3 (content.py), 4 (clock.py), 5 (people.py) and 6 (the events.py, buildings.py and economy.py stubs) done. Next up: module 7, engine.py (including new_world).
+Phase 0 (setup) in progress. Modules 1 (models.py), 2 (tests/helpers.py), 3 (content.py), 4 (clock.py), 5 (people.py), 6 (the events.py, buildings.py and economy.py stubs) and 7 (engine.py) done. Next up: module 8, persistence.py.
 
 ## Roadmap
 
@@ -20,7 +20,7 @@ Tick a box only when the module's tests pass, the whole suite passes, and the wo
 - [x] 4. `clock.py` and `tests/test_clock.py`
 - [x] 5. `people.py` and `tests/test_people.py`
 - [x] 6. `events.py`, `buildings.py` and `economy.py` as stubs, with tests (one short session)
-- [ ] 7. `engine.py` (including `new_world`) and `tests/test_engine.py`
+- [x] 7. `engine.py` (including `new_world`) and `tests/test_engine.py`
 - [ ] 8. `persistence.py` and `tests/test_persistence.py`
 - [ ] 9. `ui.py` and `tests/test_ui.py`
 - [ ] 10. `__main__.py`: the first playable day
@@ -55,6 +55,7 @@ One row per AI session. "Rounds" is how many times you pasted code or errors bac
 | 4 | 2026-10-27 | clock.py | 0 | 33 | 44 + 125 tests | DAYS_PER_SEASON = 10; next_date and season_of on a repeating 40-day year (spring, summer, autumn, winter); both raise ValueError for day < 1. Only the value of day is checked, not its type. Season names are private (_SEASONS). Tests check the error type, not the message wording. Tests checked against 6 deliberately broken versions; all caught. |
 | 5 | 2026-10-27 | people.py | 0 | 25 | 123 + 297 tests | propose() feeds living colonists in world.colonists order, 1 food each, no partial meals; non-eaters gain 20 hunger; those starting the day at hunger 80+ also lose 5 mood and 10 health. Missing food counts as 0. Change order: colonist by colonist (eater: food, hunger; non-eater: hunger, mood, health last so a death doesn't skip the mood change), then the shortage line, then death lines. Full amounts proposed; apply_changes clamps. content and rng unused. Tests checked against 22 deliberately broken versions; all caught. |
 | 6 | 2026-10-27 | events.py, buildings.py, economy.py (stubs) | 0 | 15 | 86 + 192 tests | Each propose(world, content, rng) returns a new empty list for any world; arguments unused, no argument checks, never draws from rng. 5 tests per module: empty for default and no-colonist worlds, new list per call (a shared list would leak), world and content untouched (deepcopy), same seed gives same changes; one call uses keywords to pin the parameter names. Making any stub real will change the end-to-end 30-day result on purpose. Tests checked against 21 deliberately broken versions (7 per module); all caught. |
+| 7 | 2026-10-27 | engine.py | 0 | 91 | 239 + 735 tests | new_world, make_rng, apply_changes, run_day. apply_changes enforces every column of the change table (adjust_resource field "", log target/field "" and amount 0), applies one change at a time with clamping in between, kills at health 0, skips dead colonists, and checks a change before skipping it. run_day checks orders first, gives each system its own rng named after its module, and lists every change in `applied`, skipped ones included. Errors give the index and source. 8 silent contract points decided and added to CONTRACTS.md. Tests split into four files to stay under 300 lines; system wiring tested with monkeypatched fakes. The v1 test fails on purpose when a stub gets real behaviour. Passed on Python 3.13 and 3.15b4. Tests checked against 31 deliberately broken versions; all caught. |
 
 ## Decisions
 
@@ -65,6 +66,9 @@ One row per AI session. "Rounds" is how many times you pasted code or errors bac
 - D5: Test files import helpers with `from tests.helpers import ...`. It works with or without `tests/__init__.py`; `from helpers import ...` breaks if one exists.
 - D6: A new game's first world is built by `engine.new_world`; `__main__` supplies the seed and the colonist names. Chosen over a separate `setup.py`, a world builder in `content.py`, or a new-game function in `persistence.py`, to avoid reopening finished modules. If `engine.py` nears 300 lines, split `new_world` out into `setup.py`.
 - D7: Starting colonists are code in v1 (names in `__main__`, stats as `START_*` constants in `engine.py`). They move to data with scenarios.
+- D8: Each system's random generator is seeded with its module name (`"events"`, `"buildings"`, `"people"`, `"economy"`). Renaming one changes all of that system's random outcomes and the end-to-end result.
+- D9: `DayResult.applied` lists every change handed to `apply_changes`, including log changes, changes clamped to no effect, and changes skipped because the colonist was already dead.
+- D10: `apply_changes` treats every column of the change table as a rule, so a malformed change from any system fails loudly rather than being ignored.
 
 ## Where it strained (experiment notes)
 
@@ -84,6 +88,10 @@ Record every time the method struggled: a contract drifted from the code, the AI
 | 2026-10-27 | 5 modules / 1,671 lines | The people.py contract didn't fix the order of the changes, but the order is visible: it sets the order of log lines, and because apply_changes skips changes to dead colonists, it decides which changes a dying colonist gets. Settled in the chat and pinned by the tests. | Added a change-order line and a no-partial-meals line to the people.py section of CONTRACTS.md. |
 | 2026-10-27 | 5 modules / 1,671 lines | D4 (all systems see the start-of-day world) means people decides meals and deaths before other systems' changes land. Once events, buildings or economy can change food or health on the same day, a colonist can eat food another system already removed (food clamps at 0, so the meal is free), and "has died of hunger" can be wrong (another system heals them) or missing (another system's damage kills them). | Not yet fixed. Decide when writing the events contract. One option: apply_changes writes the death line when it sets alive to False, and people drops its own. |
 | 2026-10-27 | 6 modules / 1,949 lines | The AI said the section's "same signature as `people`" pointed at a section the session didn't have, and told me to fix CONTRACTS.md. The section already spells the signature out after the colon, so nothing was missing. Caught two turns later when asked to explain the steps; no code or docs changed. | Re-read the section before acting on a contract fix the AI proposes. |
+| 2026-10-27 | 7 modules / 2,923 lines | The engine contract was silent on 8 points: what `applied` holds, whether unused change fields are checked, check-before-skip, what "unknown resource" means, the death rule, rng names, order details, error message format. All decided in the chat. | Pasted the "Decided in the engine session" block into the engine.py section of CONTRACTS.md. |
+| 2026-10-27 | 7 modules / 2,923 lines | engine's tests came to ~970 lines, which broke both "one test file per module" and the ~300-line rule. | Split into tests/test_engine_{new_world,apply_changes,run_day,systems}.py. Not yet fixed in the docs: ARCHITECTURE.md's testing conventions should allow test_<module>_<topic>.py when one file would pass 300 lines. |
+| 2026-10-27 | 7 modules / 2,923 lines | Two jobs have no owner in "Who owns what": game over (run_day keeps running days after everyone has died) and the end-to-end test (it needs content.py and a format for the saved result). | Not yet fixed. Add both rows to the table, probably game over → `__main__` or `ui`, end-to-end test → its own session (roadmap item 11). |
+| 2026-10-27 | 7 modules / 2,923 lines | Python only guarantees that `rng.random()` gives the same numbers across versions; `randint`, `choice` and `shuffle` can change after an upgrade, which would shift the saved end-to-end result for no game reason. | Not yet fixed. Mention it in the events contract (prefer `random()`, or note the Python version next to the saved result). |
 
 ## Size checkpoints
 

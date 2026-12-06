@@ -210,7 +210,15 @@ All three have the same signature as `people`: `propose(world: World, content: C
 **Raises:** `ChangeError` (from `apply_changes`); `OrderError` for any order other than `end_day` (an empty `orders` is treated as `end_day`).
 **Must not:** print, read files, or keep state between calls.
 **Tests must cover:** `new_world` (day 1, the given seed, resources from `start_amount` in content order, colonist ids and starting stats, no buildings, an empty name list); `make_rng` gives the same sequence for the same arguments and different sequences for different systems or days; each change kind; clamping at both ends; death at health 0 and skipping changes to dead colonists; every `ChangeError` case; `run_day` advances the date by exactly one day; the same inputs give the same `DayResult`; the input world is untouched; with the stub systems, only `people` changes affect the world.
-
+**Decided in the engine session** (the contract was silent on these):
+- `DayResult.applied` is every change handed to `apply_changes`, in order: log changes, changes clamped to no effect, and changes skipped because their colonist was already dead. (No skip can happen within a v1 day; this matters once events can kill.)
+- `apply_changes` checks every column of the change table: `adjust_resource` needs field `""`, and `log` needs target `""`, field `""` and amount 0. Anything else raises `ChangeError`. Each change is checked before the dead-colonist skip, so a bad change to a dead colonist still raises.
+- "Unknown resource id" means not in `world.resources`, so a change can never add a resource.
+- A colonist dies when a health change leaves their health at 0; hunger or mood at 0 never kills. The dead stay in `world.colonists`.
+- `run_day` seeds each system's generator with its module name: `"events"`, `"buildings"`, `"people"`, `"economy"`. Renaming one changes all of that system's random outcomes.
+- `run_day` checks only each order's `kind`, all before any system runs. Several `end_day` orders still run one day; `target` and `args` on `end_day` are ignored.
+- `new_world` takes resource ids from the `content.resources` keys and trusts `content` to have checked the amounts. Ids carry on `c10`, `c11`, ...; duplicate names are allowed.
+- `ChangeError` and `OrderError` messages give the position in the list (`index 2`) and, for a change, its `source`.
 ---
 
 ## persistence.py

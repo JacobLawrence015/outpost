@@ -4,7 +4,7 @@ Update this after every module. Paste it into a session when the AI needs to kno
 
 ## Status
 
-Phase 0 (setup) in progress. Module 1 (`models.py`) done. Next up: module 2, `tests/helpers.py`.
+Phase 0 (setup) in progress. Modules 1 (`models.py`) and 2 (`tests/helpers.py`) done. Next up: module 3, `content.py`.
 
 ## Roadmap
 
@@ -14,8 +14,8 @@ Tick a box only when the module's tests pass, the whole suite passes, and the wo
 - [ ] Repo, virtual environment, pytest, `.gitignore`, and the four docs committed
 
 ### Phase 1: Walking skeleton (the simplest working version of every piece)
-- [X] 1. `models.py` and `tests/test_models.py`
-- [ ] 2. `tests/helpers.py`
+- [x] 1. `models.py` and `tests/test_models.py`
+- [x] 2. `tests/helpers.py`
 - [ ] 3. `content.py`, `data/resources.json` and `tests/test_content.py`
 - [ ] 4. `clock.py` and `tests/test_clock.py`
 - [ ] 5. `people.py` and `tests/test_people.py`
@@ -50,6 +50,7 @@ One row per AI session. "Rounds" is how many times you pasted code or errors bac
 | # | Date | Module | Rounds | Tests | Lines | Notes |
 |---|------|--------|--------|-------|-------|-------|
 | 1 | 2026-10-26 | models.py | 0 | 98 | 143 + 295 tests | Shared types and errors per CONTRACTS.md. Tests pin every field's name, order, type and default, plus equality, frozenness, data-only and the error hierarchy. |
+| 2 | 2026-10-26 | tests/helpers.py | 0 | 15 | 76 + 181 tests | make_colonist, make_world, make_content built by hand, no file reads. None = default, {} / () = empty; lists become tuples; resources dicts copied. Tests checked against 16 deliberately broken versions; all caught. |
 
 ## Decisions
 
@@ -57,6 +58,7 @@ One row per AI session. "Rounds" is how many times you pasted code or errors bac
 - D2: Systems propose `Change`s; only the engine applies them.
 - D3: One seeded random generator per system per day, so modules cannot disturb each other's randomness and any day can be replayed.
 - D4: All systems see the same start-of-day world.
+- D5: Test files import helpers with `from tests.helpers import ...`. It works with or without `tests/__init__.py`; `from helpers import ...` breaks if one exists.
 
 ## Where it strained (experiment notes)
 
@@ -66,6 +68,8 @@ Record every time the method struggled: a contract drifted from the code, the AI
 |------|------------------------|---------------|---------------|
 | 2026-10-26 | 1 module / 438 lines | tests/test_models.py is 295 lines, so adding BuildingDef and EventDef will push it past the ~300-line rule. | Not yet fixed. That session must choose between longer test files and splitting the models tests. |
 | 2026-10-26 | 1 module / 438 lines | Facts other modules need (resources dicts are mutable, deepcopy snapshots, list vs tuple) were only in the chat. | Added a "Notes for modules that use these types" block to the models.py section of CONTRACTS.md. |
+| 2026-10-26 | 2 modules / 695 lines | The helpers contract didn't say how test files import it, or what an empty argument means. | Added a "Use" line to the tests/helpers.py section of CONTRACTS.md. |
+| 2026-10-26 | 2 modules / 695 lines | Every future test file uses the helpers, but the brief only said to paste the models.py section and the module's own section. | Added the tests/helpers.py section to the paste list in PROJECT_BRIEF.md. |
 ## Size checkpoints
 
 | Checkpoint | Date reached | Modules | Code lines | Tests | What changed at this size |

@@ -55,7 +55,7 @@ Every session gets this file but only some contract sections: the `models.py` an
 | Screens, command and yes/no parsing, all print and input | `ui` |
 | Wiring, seed choice, main loop, the starting crew's names | `__main__` |
 | Decide whether the game is over (no living colonists) | `engine.is_game_over`; `__main__` checks it before each command and stops |
-| The end-to-end 30-day test | `tests/test_end_to_end.py`; with the `content` tests, the only tests that read the real `data/` files |
+| The end-to-end 60-day test | `tests/test_end_to_end.py`; with the `content` tests, the only tests that read the real `data/` files |
 | Build a session's prompt from the docs and files | `tools/make_prompt.py` (session 19) |
 
 ## One day, step by step
@@ -99,7 +99,7 @@ No system imports another system. Nothing but `__main__` imports `engine`. If a 
 - A test file that would pass about 300 lines may be split by topic as `tests/test_<module>_<topic>.py` (for example `tests/test_engine_apply_changes.py`).
 - Tests build worlds by hand with `tests/helpers.py`. They do not read the real `data/` files, except the tests for `content.py` and the end-to-end test.
 - Every system module's tests must check that it (a) does not modify the world it is given, (b) gives the same changes for the same world, content and seed, and (c) copes with a world that has no colonists.
-- End-to-end test (once `engine` exists): a seeded 30-day run compared with a saved result. If the result changes on purpose, update the saved result and say why in LOG.md.
+- End-to-end test (once `engine` exists): a seeded 60-day run compared with a saved result. If the result changes on purpose, update the saved result and say why in LOG.md.
 - Code shared by a module's split test files goes in `tests/<module>_helpers.py` (not collected by pytest), never in another test file (D29).
 
 ## Changing a contract

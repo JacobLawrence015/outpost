@@ -928,5 +928,964 @@
     ],
     "log": [],
     "game_over": false
+  },
+  {
+    "day": 31,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 100,
+        "hunger": 20,
+        "mood": 70,
+        "alive": true
+      }
+    ],
+    "log": [
+      "Not enough food for everyone today."
+    ],
+    "game_over": false
+  },
+  {
+    "day": 32,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 100,
+        "hunger": 40,
+        "mood": 70,
+        "alive": true
+      }
+    ],
+    "log": [
+      "Not enough food for everyone today."
+    ],
+    "game_over": false
+  },
+  {
+    "day": 33,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 100,
+        "hunger": 60,
+        "mood": 70,
+        "alive": true
+      }
+    ],
+    "log": [
+      "Not enough food for everyone today."
+    ],
+    "game_over": false
+  },
+  {
+    "day": 34,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 100,
+        "hunger": 80,
+        "mood": 70,
+        "alive": true
+      }
+    ],
+    "log": [
+      "Not enough food for everyone today."
+    ],
+    "game_over": false
+  },
+  {
+    "day": 35,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 90,
+        "hunger": 100,
+        "mood": 65,
+        "alive": true
+      }
+    ],
+    "log": [
+      "Not enough food for everyone today."
+    ],
+    "game_over": false
+  },
+  {
+    "day": 36,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 80,
+        "hunger": 100,
+        "mood": 60,
+        "alive": true
+      }
+    ],
+    "log": [
+      "Not enough food for everyone today."
+    ],
+    "game_over": false
+  },
+  {
+    "day": 37,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 70,
+        "hunger": 100,
+        "mood": 55,
+        "alive": true
+      }
+    ],
+    "log": [
+      "Not enough food for everyone today."
+    ],
+    "game_over": false
+  },
+  {
+    "day": 38,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 60,
+        "hunger": 100,
+        "mood": 50,
+        "alive": true
+      }
+    ],
+    "log": [
+      "Not enough food for everyone today."
+    ],
+    "game_over": false
+  },
+  {
+    "day": 39,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 50,
+        "hunger": 100,
+        "mood": 45,
+        "alive": true
+      }
+    ],
+    "log": [
+      "Not enough food for everyone today."
+    ],
+    "game_over": false
+  },
+  {
+    "day": 40,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 40,
+        "hunger": 100,
+        "mood": 40,
+        "alive": true
+      }
+    ],
+    "log": [
+      "Not enough food for everyone today."
+    ],
+    "game_over": false
+  },
+  {
+    "day": 41,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 30,
+        "hunger": 100,
+        "mood": 35,
+        "alive": true
+      }
+    ],
+    "log": [
+      "Not enough food for everyone today."
+    ],
+    "game_over": false
+  },
+  {
+    "day": 42,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 20,
+        "hunger": 100,
+        "mood": 30,
+        "alive": true
+      }
+    ],
+    "log": [
+      "Not enough food for everyone today."
+    ],
+    "game_over": false
+  },
+  {
+    "day": 43,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 10,
+        "hunger": 100,
+        "mood": 25,
+        "alive": true
+      }
+    ],
+    "log": [
+      "Not enough food for everyone today."
+    ],
+    "game_over": false
+  },
+  {
+    "day": 44,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 0,
+        "hunger": 100,
+        "mood": 20,
+        "alive": false
+      }
+    ],
+    "log": [
+      "Not enough food for everyone today.",
+      "Cleo has died of hunger."
+    ],
+    "game_over": false
+  },
+  {
+    "day": 45,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 0,
+        "hunger": 100,
+        "mood": 20,
+        "alive": false
+      }
+    ],
+    "log": [],
+    "game_over": false
+  },
+  {
+    "day": 46,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 0,
+        "hunger": 100,
+        "mood": 20,
+        "alive": false
+      }
+    ],
+    "log": [],
+    "game_over": false
+  },
+  {
+    "day": 47,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 0,
+        "hunger": 100,
+        "mood": 20,
+        "alive": false
+      }
+    ],
+    "log": [],
+    "game_over": false
+  },
+  {
+    "day": 48,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 0,
+        "hunger": 100,
+        "mood": 20,
+        "alive": false
+      }
+    ],
+    "log": [],
+    "game_over": false
+  },
+  {
+    "day": 49,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 0,
+        "hunger": 100,
+        "mood": 20,
+        "alive": false
+      }
+    ],
+    "log": [],
+    "game_over": false
+  },
+  {
+    "day": 50,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 0,
+        "hunger": 100,
+        "mood": 20,
+        "alive": false
+      }
+    ],
+    "log": [],
+    "game_over": false
+  },
+  {
+    "day": 51,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 0,
+        "hunger": 100,
+        "mood": 20,
+        "alive": false
+      }
+    ],
+    "log": [],
+    "game_over": false
+  },
+  {
+    "day": 52,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 0,
+        "hunger": 100,
+        "mood": 20,
+        "alive": false
+      }
+    ],
+    "log": [],
+    "game_over": false
+  },
+  {
+    "day": 53,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 0,
+        "hunger": 100,
+        "mood": 20,
+        "alive": false
+      }
+    ],
+    "log": [],
+    "game_over": false
+  },
+  {
+    "day": 54,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 0,
+        "hunger": 100,
+        "mood": 20,
+        "alive": false
+      }
+    ],
+    "log": [],
+    "game_over": false
+  },
+  {
+    "day": 55,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 0,
+        "hunger": 100,
+        "mood": 20,
+        "alive": false
+      }
+    ],
+    "log": [],
+    "game_over": false
+  },
+  {
+    "day": 56,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 0,
+        "hunger": 100,
+        "mood": 20,
+        "alive": false
+      }
+    ],
+    "log": [],
+    "game_over": false
+  },
+  {
+    "day": 57,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 0,
+        "hunger": 100,
+        "mood": 20,
+        "alive": false
+      }
+    ],
+    "log": [],
+    "game_over": false
+  },
+  {
+    "day": 58,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 0,
+        "hunger": 100,
+        "mood": 20,
+        "alive": false
+      }
+    ],
+    "log": [],
+    "game_over": false
+  },
+  {
+    "day": 59,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 0,
+        "hunger": 100,
+        "mood": 20,
+        "alive": false
+      }
+    ],
+    "log": [],
+    "game_over": false
+  },
+  {
+    "day": 60,
+    "resources": {
+      "food": 0
+    },
+    "colonists": [
+      {
+        "id": "c1",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c2",
+        "health": 100,
+        "hunger": 0,
+        "mood": 70,
+        "alive": true
+      },
+      {
+        "id": "c3",
+        "health": 0,
+        "hunger": 100,
+        "mood": 20,
+        "alive": false
+      }
+    ],
+    "log": [],
+    "game_over": false
   }
 ]

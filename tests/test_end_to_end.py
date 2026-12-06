@@ -1,10 +1,10 @@
 # tests/test_end_to_end.py
-"""End-to-end test: a seeded 30-day run of the real game, compared with a saved result.
+"""End-to-end test: a seeded 60-day run of the real game, compared with a saved result.
 
 Implements the "End-to-end test (tests/test_end_to_end.py)" section of CONTRACTS.md.
 
 The run uses the real modules and the real data/ files: setup.new_world with
-seed 1 and the starting crew from outpost.__main__, then engine.run_day 30
+seed 1 and the starting crew from outpost.__main__, then engine.run_day 60
 times, carrying on after game over. Every day goes into the record, and the
 record must match tests/expected/end_to_end_seed1.json exactly: the same
 values, of the same JSON types, in the same order. Whitespace and line endings
@@ -35,7 +35,7 @@ from outpost.content import load_content
 from outpost.models import DayResult
 
 SEED = 1
-DAYS = 30
+DAYS = 60
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 EXPECTED_FILE = Path(__file__).resolve().parent / "expected" / "end_to_end_seed1.json"
 EXPECTED_NAME = "tests/expected/end_to_end_seed1.json"
@@ -54,8 +54,8 @@ Record = list[dict[str, Any]]
 # --- Running the game and recording it ----------------------------------------
 
 
-def _run_thirty_days() -> Record:
-    """Play the real game for 30 days from seed 1 and record every day."""
+def _run_sixty_days() -> Record:
+    """Play the real game for 60 days from seed 1 and record every day."""
     content = load_content(DATA_DIR)
     world = setup.new_world(content, SEED, COLONIST_NAMES)
     record: Record = []
@@ -170,8 +170,8 @@ def _show(value: Any) -> str:
 # --- The contract's tests -----------------------------------------------------
 
 
-def test_thirty_days_match_the_expected_file() -> None:
-    record = _as_saved(_run_thirty_days())
+def test_sixty_days_match_the_expected_file() -> None:
+    record = _as_saved(_run_sixty_days())
     if os.environ.get(UPDATE_VARIABLE, "").strip() == "1":
         EXPECTED_FILE.parent.mkdir(parents=True, exist_ok=True)
         EXPECTED_FILE.write_bytes(_file_bytes(record))
@@ -188,7 +188,7 @@ def test_thirty_days_match_the_expected_file() -> None:
     difference = _first_difference(_read_expected(), record)
     if difference is not None:
         pytest.fail(
-            f"The 30-day run no longer matches {EXPECTED_NAME}.\n"
+            f"The {DAYS}-day run no longer matches {EXPECTED_NAME}.\n"
             f"First difference: {difference}\n"
             "If the game's behaviour changed on purpose, update the file and write the reason "
             "in docs/LOG.md. Never update it just to make this failure go away.\n"
@@ -197,13 +197,13 @@ def test_thirty_days_match_the_expected_file() -> None:
         )
 
 
-def test_running_thirty_days_twice_gives_identical_records() -> None:
-    difference = _first_difference(_run_thirty_days(), _run_thirty_days())
+def test_running_sixty_days_twice_gives_identical_records() -> None:
+    difference = _first_difference(_run_sixty_days(), _run_sixty_days())
     assert difference is None, f"two runs differ ('expected' is the first run): {difference}"
 
 
-def test_record_has_exactly_thirty_entries_for_days_1_to_30() -> None:
-    record = _run_thirty_days()
+def test_record_has_exactly_sixty_entries_for_days_1_to_60() -> None:
+    record = _run_sixty_days()
     assert len(record) == DAYS
     assert [entry["day"] for entry in record] == list(range(1, DAYS + 1))
 

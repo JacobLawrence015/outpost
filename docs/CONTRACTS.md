@@ -430,7 +430,7 @@ The failed-save test doesn't predict the message, because a write error can name
 
 ## End-to-end test (tests/test_end_to_end.py)
 
-**Purpose:** prove the real pieces work together over 60 days, and catch any change in game behaviour. (60 from session 22; until then 30.)
+**Purpose:** prove the real pieces work together over 60 days, and catch any change in game behaviour.
 **Run:** load the real data with `load_content(Path(__file__).resolve().parent.parent / "data")`, start with `setup.new_world(content, 1, COLONIST_NAMES)` (`COLONIST_NAMES` imported from `outpost.__main__`), then call `engine.run_day(world, content, ())` 60 times, feeding each result's world into the next call. It keeps going after game over.
 **Record:** one entry per day run: `{"day": ..., "resources": {...}, "colonists": [{"id", "health", "hunger", "mood", "alive"}, ...], "log": [...], "game_over": ...}`. `"day"` is the world's `date.day` just before `run_day`, so 1 to 60. The other fields come from `result.world`, `log` from `result.log`, and `game_over` from `engine.is_game_over`. There is no buildings field: it arrives with the "Player orders" item, when the building list can change during a game.
 **Expected result:** `tests/expected/end_to_end_seed1.json`, a JSON list of the 60 entries, written as UTF-8 (real characters, not `\u` escapes) with 2-space indentation, LF line endings and a final newline. `tests/expected/.gitattributes` holds `*.json text eol=lf`. With the current data (D35):
@@ -443,8 +443,8 @@ The failed-save test doesn't predict the message, because a write error can name
 **Compare:** the test compares the record with the file as data: same values, same JSON types (`1`, `1.0` and `true` differ) and same order, including resource order. Whitespace, line endings and a UTF-8 byte order mark in the file don't count. On a mismatch, the failure names the first day and field that differ (`day 2, field colonists[1].hunger: expected 10, got 25`).
 **Updating:** with the environment variable `OUTPOST_UPDATE_EXPECTED` set to `1` (surrounding spaces ignored), the test writes the file instead of comparing, creating `tests/expected/` if needed, and passes with a pytest warning saying the file was rewritten (D19). A missing file fails with the PowerShell, Command Prompt and bash commands that create it; a damaged one fails with the `git checkout` command that restores it. Every update is logged in LOG.md with the reason, in the same commit as the change that caused it (D17); never update it just to make a failure go away.
 **Must not:** read or write anything except `data/` and the expected file, or use `ui` or the console. (Nothing checks this; it is a rule for whoever changes the test.)
-**(session 22) Sixty days:** change the run from 30 days to 60 and every place that says 30, then regenerate the saved result (D17), with the reason "the run now reaches the first shortage and a death". Only `tests/test_end_to_end.py` and the saved result change.
 **Tests:** the 60-day comparison; running the 60 days twice gives identical records; the record has exactly 60 entries; the exact bytes of a written file; the wording of the mismatch message.
+**Next time this module is opened:** the module docstring restates the run (seed, day count, comparison rules); point it at this section.
 
 ---
 

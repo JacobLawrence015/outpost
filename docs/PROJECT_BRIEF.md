@@ -1,6 +1,6 @@
-# Outpost: Project brief (paste at the start of every AI session)
+# Outpost: Project brief (read at the start of every AI session)
 
-I'm building "Outpost", a text-based colony simulation in Python, one small module at a time. I'm not reading the code line by line. I paste what you give me into files, run the tests, and paste back the results, so correctness has to be proven by tests, not by your confidence.
+I'm building "Outpost", a text-based colony simulation in Python, one small module at a time. I'm not reading the code line by line. I paste what you give me into files, run the tests, and paste back the results, so correctness has to be proven by tests, not by your confidence. (From session 23, sessions run in Claude Code, which writes the files and runs the tests itself; CLAUDE.md in the repo root says how these rules apply there, D36.)
 
 ## How we work
 
@@ -25,15 +25,18 @@ Contract: (pasted below)
 
 ## Checklist for me (the human)
 
-- [ ] New chat for each module
-- [ ] Pasted (or built with `tools/make_prompt.py`): this brief, ARCHITECTURE.md, the `models.py` and `tests/helpers.py` sections, the module's section and those of modules it uses
-- [ ] Each pasted section runs all the way to its closing `---`
-- [ ] Every file the session may change, or must run, pasted whole
-- [ ] Saved each file at the path the AI gave
-- [ ] `python -m pytest` passes for the whole suite, not just the new tests
-- [ ] `git commit`
-- [ ] LOG.md updated (session row, roadmap tick, anything that strained)
+Each session, in Claude Code (from session 23):
+- [ ] In the project folder: `.venv\Scripts\Activate.ps1`, then `claude`
+- [ ] Typed `Do notes/NN.txt`
+- [ ] `git status` shows only the report and the files it lists, and nothing in `docs/` or `notes/`
+- [ ] `python -m pytest` passes for the whole suite
+- [ ] `git add -A`, then `git commit -m "session NN: <module>"`
+- [ ] The report says yes: `/clear`, then the next note. It says no, or something looked wrong: take the report to the control chat
+
+At the end of an item, in the control chat:
+- [ ] Sent the reports from `reports/`
+- [ ] Saved the docs and notes it sends back, and committed them
 
 ## When stuck
 
-If three rounds of fixes haven't made the tests pass, stop. Start a fresh chat and paste this brief, the contract, the current version of the file, and the full failing output. Long chats drift, and a fresh start with the facts usually beats a fourth patch.
+If Claude Code goes round in circles (the same failure after about three fixes), type `/exit` and take its last output, and the report if there is one, to the control chat. Long sessions drift, and a fresh session with the facts usually beats another patch.

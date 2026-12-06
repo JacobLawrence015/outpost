@@ -1,0 +1,14 @@
+Session 25: content.py (events.json)
+
+CONTRACTS.md sections: content.py, datafiles.py and models.py (plus the introduction and tests/helpers.py, as always).
+
+Build the "(session 25)" parts of the content.py section:
+- load_content reads the optional events.json after buildings.json, with every check and message listed under "events.json (session 25)", including the season totals, and returns the events in Content.events.
+- Add data/events.json with the seven events listed under Data, exactly as given there, in that order.
+- The new tests/test_content_events.py, and events.json added to the files the shared-rule tests in tests/test_content_read.py and tests/test_content_entries.py run for.
+
+Files you may change: outpost/content.py; outpost/datafiles.py, only if a shared helper needs a small generalisation (say what in the report); tests/test_content_*.py; tests/content_helpers.py; the new data/events.json.
+
+Planned test changes: the shared-rule tests gain events.json, and any test that compares everything loaded from the real data/ folder gains the seven events.
+
+Don't touch outpost/events.py: the events system stays a stub until session 26. The end-to-end saved result must not change, so don't regenerate it.

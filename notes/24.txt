@@ -1,0 +1,16 @@
+Session 24: content.py (split and tidy)
+
+CONTRACTS.md sections: content.py and datafiles.py (plus the introduction, models.py and tests/helpers.py, as always).
+
+Build the "(session 24) Split and tidy" list in the content.py section, and the datafiles.py section:
+- The new outpost/datafiles.py holds the rules every data file shares, and content.py imports them from it. Every message stays word for word as it is, except the next two points.
+- Invalid JSON worded as persistence's. Read outpost/persistence.py to match its wording exactly, but don't change it.
+- Text that can't be written as UTF-8 refused in every string field, and shown as \u escapes in every message.
+- The content.py docstring points at its section.
+- tests/content_helpers.py for what the content test files repeat; tests/test_content_files.py split into tests/test_content_read.py and tests/test_content_entries.py, then deleted; the new tests/test_datafiles.py.
+
+Files you may change: outpost/content.py; the new outpost/datafiles.py; tests/test_content_*.py (including deleting tests/test_content_files.py); the new tests/content_helpers.py and tests/test_datafiles.py.
+
+Planned test changes: only the tests of the old invalid JSON wording change what they expect. Tests keep their names when they move.
+
+Don't build events.json (session 25). The end-to-end saved result must not change, so don't regenerate it.

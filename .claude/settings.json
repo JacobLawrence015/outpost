@@ -5,6 +5,7 @@
     "deny": [
       "Edit(/docs/**)",
       "Edit(/notes/**)",
+      "Edit(/CLAUDE.md)",
       "Bash(git commit *)",
       "Bash(git push *)",
       "Bash(git checkout *)",

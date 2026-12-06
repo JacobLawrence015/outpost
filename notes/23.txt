@@ -1,0 +1,16 @@
+Session 23: models.py (shared names and EventDef)
+
+CONTRACTS.md sections: models.py, clock.py and engine.py (plus the introduction and tests/helpers.py, as always).
+
+Build the "(session 23)" parts of the models.py section:
+- SEASONS and COLONIST_STATS in models.py; EventDef; Content.events, last, with a default.
+- clock.py uses SEASONS instead of its private _SEASONS, and engine.py uses COLONIST_STATS instead of its private _COLONIST_FIELDS. In those two files, change only the import lines and those references (brief rule 2: names this session moves). Their behaviour and messages stay exactly the same.
+- The "(session 23) Also" list: the two comments, the module docstring, and tests/models_helpers.py for the checks the split models test files share.
+
+Files you may change: outpost/models.py; outpost/clock.py and outpost/engine.py as above; tests/test_models_*.py; the new tests/models_helpers.py. If a clock or engine test refers to _SEASONS or _COLONIST_FIELDS, update that reference only.
+
+Planned test changes: the models tests' tables, and the check that models.py defines nothing else, gain the new names. No other test should change what it expects.
+
+Don't build anything marked (session 24) or later. The end-to-end saved result must not change, so don't regenerate it.
+
+This is the first session run in Claude Code, so the human will bring your report to the control whatever it says.

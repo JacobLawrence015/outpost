@@ -1,0 +1,13 @@
+Session 26: events.py (real events)
+
+CONTRACTS.md sections: events.py, clock.py, engine.py and the end-to-end section (plus the introduction, models.py and tests/helpers.py, as always).
+
+Build the "(session 26)" parts of the events.py section: real events, tests that replace the stub tests in tests/test_events.py, and the docstring fix.
+
+Then regenerate the end-to-end saved result with OUTPOST_UPDATE_EXPECTED=1, with the reason "events are real" (D17), and run the whole suite again without it. Check the new tests/expected/end_to_end_seed1.json against the "(session 26) Expected result with events" list in the end-to-end section, item by item, and say in the report which items match. The control worked that list out from the contracts, so if anything differs, find out why before changing code. If your code follows the contract and the list is wrong, or the contract can be read two ways, answer "no" and explain.
+
+The engine's stub-pinning test should still pass unchanged (D41). If it fails, don't change it: answer "no" and explain.
+
+Files you may change: outpost/events.py; tests/test_events.py, plus tests/events_helpers.py and split test files if it nears 300 lines; tests/expected/end_to_end_seed1.json, written only by its test.
+
+Planned test changes: the stub tests in tests/test_events.py are replaced, and the end-to-end saved result is regenerated.

@@ -2,7 +2,7 @@
 
 Outpost is a text-based colony simulation. A small group of colonists survives on a hostile planet, and the player advances one day at a time, managing supplies, people and buildings. It is written in Python 3.10+ using only the standard library, plus pytest for tests.
 
-It is also an experiment: how large can a project get when an AI writes all the code, one small module at a time, and a human only pastes code, runs tests and does the admin? That is why the structure is strict. Every module is a jigsaw piece with fixed edges, defined in CONTRACTS.md.
+It is also an experiment: how large can a project get when an AI writes all the code, one small module at a time, and a human only does the admin? Until session 22 the human pasted code and test results between a chat and the files; from session 23 Claude Code writes the files and runs the tests itself, and the human checks and commits (D36). That is why the structure is strict. Every module is a jigsaw piece with fixed edges, defined in CONTRACTS.md.
 
 ## The two rules
 
@@ -13,13 +13,18 @@ It is also an experiment: how large can a project get when an AI writes all the 
 
 ```
 outpost-project/         repo root
+  CLAUDE.md              the standing instructions Claude Code reads every session (D36)
+  .claude/settings.json  Claude Code's permissions: docs/, notes/ and CLAUDE.md locked
   docs/                  ARCHITECTURE.md, CONTRACTS.md, LOG.md, LOG_ARCHIVE.md, PROJECT_BRIEF.md
-  data/                  resources.json and buildings.json now; events.json later
+  notes/                 one note per session (NN.txt), written by the control chat
+  reports/               one report per session (NN.md), written by Claude Code
+  data/                  resources.json and buildings.json, and events.json from session 25
   outpost/               the Python package
     __init__.py          empty
     __main__.py          composition root and main loop; no game rules
-    models.py            shared data types (the jigsaw edges)
+    models.py            shared data types and names (the jigsaw edges)
     content.py           loads and validates data/*.json
+    datafiles.py         the rules every data file shares, used only by content (session 24)
     clock.py             dates and seasons
     people.py            system: colonist needs
     buildings.py         system: production and upkeep
@@ -30,20 +35,21 @@ outpost-project/         repo root
     persistence.py       save and load
     ui.py                text screens, command parsing, and the only print/input
   tests/                 test files per module (split by topic when long), helpers.py,
-                         main_helpers.py (shared by the __main__ tests), test_end_to_end.py,
-                         and expected/ (the end-to-end saved result)
-  tools/                 make_prompt.py: builds one session's prompt to paste (session 19)
+                         <module>_helpers.py files shared by a module's split tests (D29),
+                         test_end_to_end.py, and expected/ (the end-to-end saved result)
+  tools/                 make_prompt.py: builds one session's prompt to paste (session 19;
+                         not needed when sessions run in Claude Code)
 ```
 
 Run the game with `python -m outpost` and the tests with `python -m pytest`, both from the repo root.
 
 ## Who owns what
 
-Every session gets this file but only some contract sections: the `models.py` and `tests/helpers.py` sections, its own, and those of the modules it uses. If a job isn't in this table, assume nobody owns it yet: stop and ask me.
+Every session reads this file but only some contract sections: the `models.py` and `tests/helpers.py` sections, its own, and those of the modules it uses. If a job isn't in this table, assume nobody owns it yet: stop and ask (in Claude Code, stop and say so in the report).
 
 | Job | Owner |
 |---|---|
-| Load and validate data files, including cross-checks between them | `content` |
+| Load and validate data files, including cross-checks between them | `content` (with `datafiles` for the rules every file shares, from session 24) |
 | Create the first `World` for a new game, including starting buildings | `setup.new_world` (`__main__` supplies the seed and the colonist names) |
 | Fit a loaded world to the data (add missing resources, refuse unknown ids) | `setup.fit_world`, called by `__main__` straight after loading |
 | Run one day and apply changes | `engine.run_day`, `engine.apply_changes` |
@@ -72,20 +78,21 @@ Every session gets this file but only some contract sections: the `models.py` an
 | Module | May import from the project |
 |---|---|
 | `models` | nothing |
-| `content`, `clock`, `persistence`, `setup` | `models` |
+| `clock`, `persistence`, `setup`, `datafiles` (session 24) | `models` |
+| `content` | `models`, `datafiles` (from session 24; `models` only before) |
 | `ui` | `models`, `clock` |
 | `people`, `buildings`, `events`, `economy` | `models`, `clock` |
 | `engine` | `models`, `clock`, the four system modules |
 | `__main__` | everything |
 | `tools/make_prompt.py` | nothing (standard library only; not part of the game) |
 
-No system imports another system. Nothing but `__main__` imports `engine`. If a module seems to need something from a sibling, that data belongs in `models` or in the `World`, so raise it as a contract change.
+No system imports another system. Nothing but `__main__` imports `engine`, and nothing but `content` imports `datafiles`. If a module seems to need something from a sibling, that data belongs in `models` or in the `World`, so raise it as a contract change.
 
 ## Coding conventions
 
 - Type hints on every function. Data types are `@dataclass(frozen=True)`, with tuples rather than lists inside them.
-- No global mutable state. In the game package, no `print` or `input` outside `ui.py`, and no file access outside `content.py`, `persistence.py` and the save-file check in `__main__.py`. Scripts in `tools/` read files and print as their contracts say.
-- Randomness comes only from a `random.Random` instance passed in; never call module-level `random` functions. The one exception: `__main__` picks the seed for a new game.
+- No global mutable state. In the game package, no `print` or `input` outside `ui.py`, and no file access outside `content.py` and `datafiles.py`, `persistence.py` and the save-file check in `__main__.py`. Scripts in `tools/` read files and print as their contracts say.
+- Randomness comes only from a `random.Random` instance passed in; never call module-level `random` functions. The one exception: `__main__` picks the seed for a new game. Systems use only the generator's `random()` method, because Python keeps its numbers the same across versions while `randint`, `choice`, `shuffle` and the rest may change (D37).
 - Each file except the empty `outpost/__init__.py` starts with a docstring saying what it is for and which CONTRACTS.md section it implements. Docstrings point at the contract rather than restating it, and explain only what the code itself needs explaining, so a contract change has one place to update.
 - A new field on a shared dataclass goes last, with a default (`field(default_factory=dict)`, `()` and so on), so existing code and tests keep working until their own session. Build dataclasses from data with keyword arguments, never by position.
 - A yes/no question's "no" must be the safe way out, because closed input answers no (`ui.ask` returns `"quit"`, which `ui.parse_yes_no` reads as no). A question like "Really quit?" whose no goes back to the prompt would loop forever.
@@ -99,7 +106,7 @@ No system imports another system. Nothing but `__main__` imports `engine`. If a 
 - A test file that would pass about 300 lines may be split by topic as `tests/test_<module>_<topic>.py` (for example `tests/test_engine_apply_changes.py`).
 - Tests build worlds by hand with `tests/helpers.py`. They do not read the real `data/` files, except the tests for `content.py` and the end-to-end test.
 - Every system module's tests must check that it (a) does not modify the world it is given, (b) gives the same changes for the same world, content and seed, and (c) copes with a world that has no colonists.
-- End-to-end test (once `engine` exists): a seeded 60-day run compared with a saved result. If the result changes on purpose, update the saved result and say why in LOG.md.
+- End-to-end test (once `engine` exists): a seeded 60-day run compared with a saved result. If the result changes on purpose, update the saved result and say why in the session's report, which goes into LOG.md.
 - Code shared by a module's split test files goes in `tests/<module>_helpers.py` (not collected by pytest), never in another test file (D29).
 
 ## Changing a contract
@@ -117,5 +124,5 @@ Code never gets ahead of CONTRACTS.md. A session may also touch other files only
 - Its tests pass and the whole test suite still passes.
 - `python -m outpost` still runs (once it exists).
 - It follows the import rules and conventions above.
-- It is committed and LOG.md is updated.
+- It is committed, and its session is in LOG.md (from session 23, through its report in `reports/`, which the control folds into LOG.md, D36).
 - The "Who owns what" table is still accurate.

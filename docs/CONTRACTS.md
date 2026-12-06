@@ -2,7 +2,7 @@
 
 The exact inputs, outputs and rules of every module. This file is the source of truth: code follows it, never the other way round. To change it, follow "Changing a contract" in ARCHITECTURE.md.
 
-Each section describes the code as it is now. Why it is that way, and when it changed, is in LOG.md (the decisions D1 to D35 and the session log; closed items are in LOG_ARCHIVE.md). When a session settles something a section was silent on, the decision goes into that section, in the part it belongs to, replacing any text it contradicts.
+Each section describes the code as it is now. Why it is that way, and when it changed, is in LOG.md (the decisions D1 to D41 and the session log; closed items are in LOG_ARCHIVE.md). When a session settles something a section was silent on, the decision goes into that section, in the part it belongs to, replacing any text it contradicts.
 
 Labels: **Stub** means the module returns an empty result and the real behaviour comes later. **Later** means not built yet. **(session N)** marks a contract that session N builds: until then the code doesn't have it, so an earlier session must not build it. **Next time this module is opened** lists small fixes that wait for the module's next session.
 
@@ -10,7 +10,16 @@ Labels: **Stub** means the module returns an empty result and the real behaviour
 
 ## models.py: shared types
 
-Data only, with no logic beyond what dataclasses give for free. All types are frozen dataclasses. Collections inside them are tuples, except the dicts noted below, which must be treated as read-only.
+Data only, with no logic beyond what dataclasses give for free: frozen dataclasses, the error classes and, from session 23, two tuples of names. Collections inside the dataclasses are tuples, except the dicts noted below, which must be treated as read-only.
+
+### Names shared by code and data (session 23)
+
+```python
+SEASONS = ("spring", "summer", "autumn", "winter")   # in calendar order
+COLONIST_STATS = ("health", "hunger", "mood")        # the Colonist fields a change may adjust
+```
+
+Data files name seasons and colonist stats (`events.json`), and `content` may import only `models`, so the names live here (D38). `clock.season_of` returns names from `SEASONS`, replacing clock's private `_SEASONS`, and `apply_changes` takes the fields `adjust_colonist` may change from `COLONIST_STATS`, replacing engine's private `_COLONIST_FIELDS`. Both are the same names in the same order, so neither module's behaviour or messages change. They are tuples, so nothing can change them. The 0 to 100 range of colonist stats stays private to `engine`: systems propose full amounts and never need it (D38).
 
 ### Time
 
@@ -107,12 +116,23 @@ class BuildingDef:
     start_count: int                  # how many a new colony starts with
 
 @dataclass(frozen=True)
+class EventDef:                       # (session 23)
+    id: str
+    text: str                         # the log line shown when it happens
+    chance: int                       # percent chance on each day of its seasons, 1 to 100
+    seasons: tuple[str, ...]          # names from SEASONS, in file order
+    who: str                          # "everyone" or "one"
+    resources: dict[str, int]         # resource id -> signed change, never 0
+    stats: dict[str, int]             # name from COLONIST_STATS -> signed change, never 0
+
+@dataclass(frozen=True)
 class Content:
     resources: dict[str, ResourceDef]                                      # keyed by resource id
     buildings: dict[str, BuildingDef] = field(default_factory=dict)       # keyed by building type id
+    events: dict[str, EventDef] = field(default_factory=dict)             # keyed by event id (session 23)
 ```
 
-`Content.buildings` is last and has a default, so `Content(resources=...)` alone works and gets its own empty dict. Later: `EventDef`, with `Content.events`, also last and with a default.
+`Content.buildings` and `Content.events` have defaults, and `events` is last (session 23; until then `buildings` is), so `Content(resources=...)` alone works and gets its own empty dicts. What an event's fields mean is in the content.py and events.py sections.
 
 ### Errors
 
@@ -120,14 +140,14 @@ class Content:
 
 ### Notes for modules that use these types
 
-- The dicts (`World.resources`, `Content.resources`, `Content.buildings`, `BuildingDef.produces`, `BuildingDef.upkeep`) are the only mutable parts. Never write into one; to change amounts, build a new dict (`dict(world.resources)`), because `dataclasses.replace` keeps the same dict object.
+- The dicts (`World.resources`, `Content.resources`, `Content.buildings`, `Content.events`, `BuildingDef.produces`, `BuildingDef.upkeep`, `EventDef.resources`, `EventDef.stats`) are the only mutable parts. Never write into one; to change amounts, build a new dict (`dict(world.resources)`), because `dataclasses.replace` keeps the same dict object.
 - A test that checks a system "does not modify the world" must snapshot with `copy.deepcopy(world)` before calling `propose`, then compare. `before = world` compares the world with itself and always passes.
 - Types aren't checked at runtime. A list where a tuple belongs is accepted but compares unequal to the tuple version, so code that builds these types from JSON must turn lists into tuples.
-- `World`, `BuildingDef`, `Content` and `DayResult` can't be hashed (they hold dicts), so don't use them as dict keys or in sets.
+- `World`, `BuildingDef`, `EventDef`, `Content` and `DayResult` can't be hashed (they hold dicts), so don't use them as dict keys or in sets.
 
-**Tests must cover:** each type can be built and compared for equality; assigning to a field raises `dataclasses.FrozenInstanceError`; each error class is a subclass of `OutpostError`; `Content(resources=...)` alone gets an empty `buildings` dict, a new one each time; `buildings` is `Content`'s last field; `models.py` defines nothing else.
-**Tests live in:** `tests/test_models_world.py` (Date, Colonist, Building, World), `tests/test_models_changes.py` (Change, Order, DayResult), `tests/test_models_content.py` (ResourceDef, BuildingDef, Content) and `tests/test_models_errors.py` (the error classes, and the check that `models.py` defines nothing else). When a type is added or removed, update the `CONTRACT` and `SAMPLES` tables in its file, and `DATA_TYPES` in `tests/test_models_errors.py`.
-**Next time this module is opened:** the `Building.type_id` comment in `models.py` still says "(later)", and the `Change.source` comment's examples differ from the one above; make both match. The module docstring restates the notes above (read-only dicts, hashing); point it at this section. The split test files repeat the same checks; fold what they share into `tests/models_helpers.py` (D29).
+**Tests must cover:** each type can be built and compared for equality; assigning to a field raises `dataclasses.FrozenInstanceError`; each error class is a subclass of `OutpostError`; `Content(resources=...)` alone gets empty `buildings` and `events` dicts, new ones each time; `events` is `Content`'s last field; `SEASONS` and `COLONIST_STATS` are exactly the tuples above; `models.py` defines nothing else (the types, the error classes and the two tuples). The `EventDef`, `events` and tuple checks arrive in session 23.
+**Tests live in:** `tests/test_models_world.py` (Date, Colonist, Building, World, and from session 23 `SEASONS` and `COLONIST_STATS`), `tests/test_models_changes.py` (Change, Order, DayResult), `tests/test_models_content.py` (ResourceDef, BuildingDef, EventDef, Content) and `tests/test_models_errors.py` (the error classes, and the check that `models.py` defines nothing else). From session 23, checks the split files share are in `tests/models_helpers.py` (D29). When a type or one of the tuples is added or removed, update the `CONTRACT` and `SAMPLES` tables in its file, and the names `tests/test_models_errors.py` allows.
+**(session 23) Also, from the old "Next time" list:** the `Building.type_id` comment in `models.py` still says "(later)", and the `Change.source` comment's examples differ from the one above: make both match. The module docstring restates the notes above (read-only dicts, hashing): point it at this section. The split test files repeat the same checks: fold what they share into `tests/models_helpers.py` (D29).
 
 ---
 
@@ -136,11 +156,11 @@ class Content:
 **Public:**
 - `make_colonist(id="c1", name="Ava", health=100, hunger=0, mood=70, alive=True) -> Colonist`
 - `make_world(seed=1, day=1, resources=None, colonists=None, buildings=()) -> World`: by default `resources={"food": 30}` and three colonists, `c1`, `c2` and `c3`, named Ava, Ben and Cleo, and no buildings.
-- `make_content() -> Content`: one resource, `food`, named "Food", start amount 30, and no building types.
+- `make_content() -> Content`: one resource, `food`, named "Food", start amount 30, and no building types or events (`buildings` and `events` keep their defaults).
 
 **Rule:** helpers build values by hand and never read files.
 
-**Use:** import with `from tests.helpers import make_colonist, make_content, make_world`. In `make_world`, `None` means the default; `resources={}` gives no resources and `colonists=()` gives no colonists. Lists become tuples and `resources` is copied. Tests that need buildings or building types build them by hand.
+**Use:** import with `from tests.helpers import make_colonist, make_content, make_world`. In `make_world`, `None` means the default; `resources={}` gives no resources and `colonists=()` gives no colonists. Lists become tuples and `resources` is copied. Tests that need buildings, building types or events build them by hand.
 
 ---
 
@@ -151,34 +171,84 @@ class Content:
 **Reads**, from `data_dir`:
 - `resources.json` (required): a list of objects `{"id": str, "name": str, "start_amount": int}`.
 - `buildings.json` (optional): a list of objects `{"id": str, "name": str, "produces": {resource id: int}, "upkeep": {resource id: int}, "start_count": int}`. A missing file, or `[]`, means no building types. Only a missing file counts as missing: one that exists but can't be read is an error.
-- Later: `events.json`, optional in the same way.
+- `events.json` (optional in the same way; session 25): a list of objects `{"id": str, "text": str, "chance": int, "seasons": [str, ...], "who": str, "resources": {resource id: int}, "stats": {stat name: int}}`, described below.
 
 Extra fields are ignored in every file.
-**Returns:** a `Content` whose `resources` and `buildings` are keyed by id, in file order. Each `produces` and `upkeep` dict keeps file order.
+**Returns:** a `Content` whose `resources`, `buildings` and (from session 25) `events` are keyed by id, in file order. Each `produces`, `upkeep`, `resources` and `stats` dict keeps file order, and so does each event's `seasons` tuple.
 
 **Rules for every file:**
-- **Messages:** every `ContentError` message starts with the file's path. A problem inside an entry then names it as `entry N`, counting from 1 in file order, plus `(id "x")` once the id itself is valid. Example: `data/resources.json: entry 2 (id "water"): missing "start_amount"`. Invalid JSON gives the line and column. Messages are shown to the player as they are. A message about `buildings.json` never says "resource(s)" for the file's own entries.
-- **Types:** a top level that isn't a list, or an entry that isn't an object, counts as wrongly typed. `true`/`false` and decimals such as `30.0` are not whole numbers. Empty strings for `id` and `name` are allowed.
+- **Messages:** every `ContentError` message starts with the file's path. A problem inside an entry then names it as `entry N`, counting from 1 in file order, plus `(id "x")` once the id itself is valid. Example: `data/resources.json: entry 2 (id "water"): missing "start_amount"`. Invalid JSON gives the line and column, worded exactly as persistence's (D33, session 24): `invalid JSON at line L, column C: <reason>`, with L, C and the reason from Python's `JSONDecodeError` (`lineno`, `colno` and `msg`). Until session 24 it is `invalid JSON: ` followed by Python's whole text, which ends with "(char N)". Messages are shown to the player as they are. A message about `buildings.json` or `events.json` never says "resource(s)" for the file's own entries.
+- **Types:** a top level that isn't a list, or an entry that isn't an object, counts as wrongly typed. `true`/`false` and decimals such as `30.0` are not whole numbers. Empty strings for `id`, `name` and `text` are allowed.
+- **Text** (session 24): every string field (`id`, `name`, and from session 25 an event's `text`) must be text that can be written as UTF-8. A lone surrogate, such as one written with the escape `\ud800`, would crash the game when printed, so it is refused: `"name" must be text that can be written as UTF-8, got "\ud800"`. Every message shows such characters as `\u` escapes, including a bad value of any other field and a key such as an unknown resource id, so writing a message never fails.
 - **Encoding:** files are read as UTF-8, and a UTF-8 byte order mark is allowed. Any other encoding, or any other failure to read the file, raises `ContentError`.
 - **JSON Python can't read:** very deep nesting or a number over 4,300 digits raises `ContentError` with `Python can't read this JSON: it is nested too deeply` or `Python can't read this JSON: a number in it has more than N digits`, with N from `sys.get_int_max_str_digits()` at the time, not a traceback or "invalid JSON". A bad value nested too deeply to quote back in a message is shown as `[...]` or `{...}` (D28).
-- **Ids** must be unique within a file and match exactly: `"Food"` is not `food`, and a building id is never a resource id.
+- **Ids** must be unique within a file and match exactly: `"Food"` is not `food`, and a building id is never a resource id. Building and event ids may repeat ids from the other files.
 - A key repeated inside one JSON object follows Python's `json`: the last one wins, silently.
 
 **resources.json:** `start_amount` is a whole number of 0 or more (a negative one is `"start_amount" must not be negative, got -1`). The file must contain a resource with the id `food`, because `people` depends on it (ARCHITECTURE rule 1): without it, `data/resources.json: no resource with id "food" (the game needs it)`. So an empty list is refused.
 
-**buildings.json:** a top level that isn't a list gives `the file must hold a list [...] of building types`. `produces` and `upkeep` must each be an object (`"produces" must be an object {...}, got ...`), possibly empty. Every key must be a resource id from `resources.json`; an unknown one gives, for example, `data/buildings.json: entry 1 (id "hydroponics"): "upkeep" names unknown resource "power"`. Every amount must be a whole number of at least 1 (`"produces" amount for "food" must be a whole number, got ...` or `... must be at least 1, got 0`). `start_count` is a whole number of 0 or more (`"start_count" must not be negative, got -1`). Building ids may repeat a resource id.
+**buildings.json:** a top level that isn't a list gives `the file must hold a list [...] of building types`. `produces` and `upkeep` must each be an object (`"produces" must be an object {...}, got ...`), possibly empty. Every key must be a resource id from `resources.json`; an unknown one gives, for example, `data/buildings.json: entry 1 (id "hydroponics"): "upkeep" names unknown resource "power"`. Every amount must be a whole number of at least 1 (`"produces" amount for "food" must be a whole number, got ...` or `... must be at least 1, got 0`). `start_count` is a whole number of 0 or more (`"start_count" must not be negative, got -1`).
 
-**Order of checks:** `resources.json` is checked completely (its entries, then `food`) before `buildings.json` is read. Within an entry, fields are checked in the order listed above; inside `produces` and `upkeep`, pairs are checked in file order, the resource id before its amount. A duplicate id is reported after the entry's own fields pass. The first problem found is the one reported.
+**events.json (session 25):** each event can happen on the days of its seasons, and at most one event happens a day (D37); what an event does is in the events.py section. A top level that isn't a list gives `the file must hold a list [...] of events`. After `id`, the fields are checked in this order:
+- `text`: a string, under the Text rule above. It is the log line shown when the event happens.
+- `chance`: a whole number from 1 to 100, the percent chance of the event on each day of its seasons: `"chance" must be a whole number, got ...` or `"chance" must be from 1 to 100, got 0`.
+- `seasons`: a list of at least one season name, each written exactly as in `models.SEASONS` and named at most once. Messages: `"seasons" must be a list [...] of season names, got "winter"`; `"seasons" must name at least one season`; `"seasons" names unknown season "Winter" (expected "spring", "summer", "autumn" or "winter")` for any item that isn't one of the four names, a non-string included; and `"seasons" names "winter" twice`. Items are checked in file order, each for being a name before being a repeat.
+- `who`: `"everyone"` (the event affects every living colonist) or `"one"` (one living colonist, picked at random). Anything else gives `"who" must be "everyone" or "one", got "all"`.
+- `{colonist}` in `text`, checked once `who` is known: an event whose `who` is `"one"` must use it at least once, because it is replaced by the colonist's name (`"text" must contain {colonist} when "who" is "one"`). An event whose `who` is `"everyone"` must not use it (`"text" can only contain {colonist} when "who" is "one"`). Other braces are ordinary text.
+- `resources`: an object, possibly empty, from resource ids in `resources.json` to whole numbers other than 0; a negative amount is a loss. Messages: `"resources" must be an object {...}, got ...`; `"resources" names unknown resource "power"`; `"resources" amount for "food" must be a whole number, got ...`; `"resources" amount for "food" must not be 0`.
+- `stats`: an object, possibly empty, from names in `models.COLONIST_STATS` to whole numbers other than 0, with messages worded as for `resources`, except an unknown key: `"stats" names unknown stat "strength" (expected "health", "hunger" or "mood")`.
 
+After every entry passes, the chances are added up for each season, in `SEASONS` order, over the events that can happen in it. Each total must be 100 or less, so one draw can pick at most one event a day (D37). Exactly 100 is fine. For the first season over: `data/events.json: the chances of the events in winter add up to 120; they must add up to 100 or less`.
+
+**Order of checks:** `resources.json` is checked completely (its entries, then `food`) before `buildings.json` is read, and `buildings.json` completely before `events.json` (session 25). Within an entry, fields are checked in the order listed above. Inside `produces`, `upkeep`, `resources` and `stats`, pairs are checked in file order, the key before its amount. A duplicate id is reported after the entry's own fields pass. The first problem found is the one reported.
+
+**Code:** from session 24, the rules every file shares (reading a file, the top-level list, entries and their ids, typed fields and the wording of messages) are in `datafiles.py`, the next section, and `content.py` keeps `load_content`, the `food` rule and each file's own entry checks (D40). Before session 24 they are all in `content.py`.
 **Must not:** keep state, or read anything outside `data_dir`.
-**Data:** `data/resources.json` holds one resource, `{"id": "food", "name": "Food", "start_amount": 30}`. `data/buildings.json` holds one building type, `{"id": "hydroponics", "name": "Hydroponics bay", "produces": {"food": 2}, "upkeep": {}, "start_count": 1}`.
-**Tests must cover:** a valid file of each kind; no `buildings.json`; every `ContentError` case above, in each file it applies to; extra fields ignored; file order kept in `resources`, `buildings` and each dict; `food` missing; deep nesting and a huge number in each file. Use `tmp_path` for the test data folders.
-**Tests live in:** `tests/test_content_files.py` (reading rules shared by both files, mostly run once per file), `tests/test_content_resources.py` and `tests/test_content_buildings.py`. `tests/test_content_files.py` is 298 lines: split it before adding to it.
-**Next time this module is opened** (probably for `events.json`):
-- Fold the helpers the three test files repeat into `tests/content_helpers.py` (D29), and split `tests/test_content_files.py` before adding to it.
-- Word invalid JSON as `persistence` does (`invalid JSON at line L, column C: <reason>`; content's now ends with Python's own "(char N)" text), so every read-failure message matches (D33). From then on, change them in both or neither.
-- The module docstring points at a "session 14 part" this section no longer has; point it at this section.
-- `content.py` is 236 lines, and `events.json` brings its most complex checks yet: plan a split in the events contract.
+**Data:** `data/resources.json` holds one resource, `{"id": "food", "name": "Food", "start_amount": 30}`. `data/buildings.json` holds one building type, `{"id": "hydroponics", "name": "Hydroponics bay", "produces": {"food": 2}, "upkeep": {}, "start_count": 1}`. From session 25, `data/events.json` holds these seven events, in this order (their chances add up to 18 in spring, summer and winter, and 14 in autumn):
+
+```json
+[
+  {"id": "supply_pod", "text": "A supply pod from the orbital station lands near the colony.", "chance": 3, "seasons": ["spring", "summer", "autumn", "winter"], "who": "everyone", "resources": {"food": 6}, "stats": {}},
+  {"id": "edible_lichen", "text": "{colonist} finds a patch of edible lichen by the ridge.", "chance": 4, "seasons": ["spring", "summer"], "who": "one", "resources": {"food": 3}, "stats": {"mood": 5}},
+  {"id": "clear_skies", "text": "The sky clears, and everyone stays up to watch the stars.", "chance": 5, "seasons": ["spring", "summer"], "who": "everyone", "resources": {}, "stats": {"mood": 5}},
+  {"id": "dust_storm", "text": "A dust storm keeps everyone indoors.", "chance": 5, "seasons": ["autumn", "winter"], "who": "everyone", "resources": {}, "stats": {"mood": -5}},
+  {"id": "mould", "text": "Mould gets into the food store.", "chance": 3, "seasons": ["spring", "summer", "autumn", "winter"], "who": "everyone", "resources": {"food": -4}, "stats": {}},
+  {"id": "twisted_ankle", "text": "{colonist} twists an ankle on the loose rocks.", "chance": 3, "seasons": ["spring", "summer", "autumn", "winter"], "who": "one", "resources": {}, "stats": {"health": -10}},
+  {"id": "homesick", "text": "{colonist} is feeling homesick.", "chance": 4, "seasons": ["winter"], "who": "one", "resources": {}, "stats": {"mood": -10}}
+]
+```
+
+**Tests must cover:** a valid file of each kind; no `buildings.json`; every `ContentError` case above, in each file it applies to; extra fields ignored; file order kept in `resources`, `buildings` and each dict; `food` missing; deep nesting and a huge number in each file. From session 24: the new invalid JSON wording, and text that can't be written as UTF-8, both in a string field and as a bad value quoted in a message. From session 25: no `events.json`, and `[]`; every `events.json` case above; file order kept in `events`, `seasons` and both dicts; the season totals (exactly 100 is fine, 101 isn't, and the first season over is the one reported); a bad `buildings.json` reported before a bad `events.json`; the shared reading rules run for `events.json` as well; the real `data/events.json` loading as listed above. Use `tmp_path` for the test data folders.
+**Tests live in:** `tests/test_content_files.py` (reading rules shared by both files, mostly run once per file; 298 lines), `tests/test_content_resources.py` and `tests/test_content_buildings.py`. From session 24, `tests/test_content_files.py` is replaced by `tests/test_content_read.py` (reading a file: missing and unreadable files, encoding and BOM, invalid JSON, JSON Python can't read, deep values) and `tests/test_content_entries.py` (the top level, entries, ids and duplicates, extra fields, file order, text that can't be written as UTF-8), both run once per file, with the code the content test files share in `tests/content_helpers.py` (D29). Session 25 adds `tests/test_content_events.py`, and `events.json` to the files the shared rules run for.
+
+**(session 24) Split and tidy:**
+- Move the rules every file shares into `outpost/datafiles.py` (next section), and import them from there. Every message stays word for word as it is, except the two changes below.
+- Word invalid JSON as persistence's (Messages, above).
+- Refuse text that can't be written as UTF-8, and show such characters as `\u` escapes in messages (Text, above).
+- The module docstring points at a "session 14 part" this section no longer has: point it at this section.
+- Fold the helpers the three content test files repeat into `tests/content_helpers.py`, and split `tests/test_content_files.py` into the two files named under "Tests live in", then delete it. Tests keep their names when they move. Only the tests of the old invalid JSON wording change what they expect.
+- Nothing else changes: the same files give the same `Content`, and the end-to-end saved result doesn't change.
+
+**(session 25) events.json:** read `events.json` as described above, and add `data/events.json`. Messages, checks and data are as above. The events system stays a stub until session 26, so the end-to-end saved result doesn't change.
+
+---
+
+## datafiles.py (session 24)
+
+**Purpose:** the reading and checking rules every file in `data/` shares, moved out of `content.py` so that it stays under 300 lines with `events.json` (D40). It belongs to `content`: only `content.py` imports it, and its rules and messages are the ones in the content.py section. `persistence.py` keeps its own copy (D33).
+**Public** (for `content.py` only):
+- `read_list(path: Path, holds: str, *, optional: bool = False) -> list[object]`: reads the file and parses it as JSON, with the encoding, read-failure and JSON rules in the content.py section. A missing file raises `ContentError` (`<path>: file not found`), unless `optional` is true, when it gives `[]`. The top level must be a list: otherwise `<path>: the file must hold a list [...] of <holds>, got <value>`.
+- `parse_entries(path: Path, entries: list[object], parse_rest: Callable[[dict[str, object], str, str], T]) -> dict[str, T]`: checks that each entry is an object with a string `id`, then calls `parse_rest(entry, id_, where)` for the rest of it, where `where` names the entry for messages (`<path>: entry N (id "x")`), then refuses an id already used (`duplicate id, already used by entry M`). It returns what `parse_rest` built, keyed by id, in file order.
+- `get(entry, key, where) -> object`: the value, or `missing "<key>"`.
+- `get_str(entry, key, where) -> str`: a string that can be written as UTF-8.
+- `get_count(entry, key, where) -> int`: a whole number of 0 or more.
+- `is_whole_number(value: object) -> TypeGuard[int]`: an `int` that isn't a `bool`.
+- `show(value: object) -> str`: a value as it is written in JSON, for messages: non-ASCII characters as they are, but as `\u` escapes when the text couldn't be written as UTF-8; `[...]` or `{...}` for a value nested too deeply to write (D28); and at most 40 characters, longer text being cut to 37 with `...` added.
+
+Every `ContentError` message they raise starts with the file's path, directly or through `where`.
+**Imports:** `models` only.
+**Must not:** keep state, or read any file but the one it is given.
+**Tests:** its rules are tested through `load_content`, in the content test files. `tests/test_datafiles.py` covers only `show` (the 40-character cut, `\u` escapes, and the `[...]` and `{...}` fallbacks) and the imports.
 
 ---
 
@@ -191,7 +261,7 @@ Extra fields are ignored in every file.
 - `season_of(date: Date) -> str`: `"spring"`, `"summer"`, `"autumn"` or `"winter"`. Days 1-10 are spring, 11-20 summer, 21-30 autumn, 31-40 winter, then the cycle repeats.
 
 **Raises:** `ValueError` from both `next_date` and `season_of` if `date.day` is below 1. Only the value of `day` is checked, not its type.
-**Details:** the season names are private (`_SEASONS`), so no other module can name a season yet; the events contract must decide where they live (LOG.md).
+**Details:** the season names come from `models.SEASONS`, in its order (session 23; until then they are clock's private `_SEASONS`, the same names in the same order). Nothing else about `clock` changes.
 **Tests must cover:** day 1; the first and last day of each season; the wrap from day 40 to day 41 (spring again); a far-future day; the `ValueError` case.
 **Next time this module is opened:** the docstring restates the season day ranges and the `ValueError` rule; point it at this section.
 
@@ -220,18 +290,40 @@ Extra fields are ignored in every file.
 
 ---
 
-## events.py and economy.py (systems, stubs)
+## events.py (system)
+
+**Purpose:** random events: at most one a day, picked at random from `content.events` (D37).
+**Public:** `propose(world: World, content: Content, rng: random.Random) -> list[Change]`, the same signature as every system.
+**Now (a stub until session 26):** it returns a new empty list on every call, for any world. Its arguments are unused and unchecked, and it never draws from `rng`. Its tests, in `tests/test_events.py`, check an empty list for a default world and for a world with no colonists, a different list object on each call, and the standard system checks in ARCHITECTURE.md.
+
+**(session 26) Real events.** Everything below replaces the stub.
+**Reads:** `world.date` (for today's season, with `clock.season_of`), `world.resources`, `world.colonists` and `content.events`.
+**Behaviour:**
+1. If no colonist is alive, it returns `[]` without drawing.
+2. The candidates are the events in `content.events` order whose `seasons` include `clock.season_of(world.date)`. If there are none, it returns `[]` without drawing. A `ValueError` from `clock`, for a hand-made day below 1, isn't caught.
+3. One draw decides the day: `roll = rng.random() * 100`. Going through the candidates in order and adding up their `chance`s, the first candidate whose running total is greater than `roll` happens. If `roll` is at least the total of them all, no event happens, and it returns `[]`. So each event happens on `chance` percent of the days of its seasons, and two never happen on one day. A running total equal to `roll` doesn't count. Chances adding up to more than 100, which only hand-made content can have, leave the later events out of reach.
+4. Who it affects: for `who` `"one"`, a second draw picks the colonist, `living[int(rng.random() * len(living))]`, where `living` is the living colonists in `world.colonists` order, and every `{colonist}` in the text becomes that colonist's name (plain replacement, never `str.format`). Any other `who` (in practice `"everyone"`) affects every living colonist, and the text is shown as it is.
+5. Its changes, in this order, each with source `"events"` and reason `"event <event id>"` (for example `"event mould"`):
+    - each pair in the event's `resources`, in order. A gain is `adjust_resource` of the full amount. A loss takes at most what the world holds (D21, D39): `adjust_resource` of minus the smaller of the loss and the amount in `world.resources`. If the world holds 0 or less of that resource, or doesn't have it, the pair gives no change. A gain of a resource the world doesn't hold is still proposed, and `apply_changes` refuses it (`setup` makes this impossible in a real game).
+    - for each affected colonist, in `world.colonists` order, each pair in the event's `stats`, in order: `adjust_colonist` of the full amount, which `apply_changes` clamps.
+    - a `log` change with the text.
+    - if the event's `stats` change `health`: for each affected colonist whose health plus that amount is 0 or less, in `world.colonists` order, a `log` change `"<name> has died."`, with the colonist's name.
+6. It never modifies the world it is given, and calls no `rng` method but `random()` (D37): once in step 3, and once more for a `"one"` event that happens.
+
+**Tests must cover:** no events in content, no candidate in today's season, and nobody alive (each `[]`, with nothing drawn); the roll in each candidate's share, either side of a boundary (a running total equal to the roll doesn't count), and past the total; seasons, on the first and last day of a season; `"everyone"` (each living colonist in order, the dead left out); `"one"` (the second draw picking the first and the last living colonist, the dead not counted, and every `{colonist}` replaced); a gain; a loss in full, a loss cut to what's held, and a loss with nothing held or with the resource missing (no change, but the text still logged); full stat amounts; the order of the changes; the death line (health reaching exactly 0, and going below; no line when health stays above 0 or the event adds health); chances adding up to more than 100; `random()` the only method used, at most twice, checked with a fake generator that has nothing but a `random` method returning set values (for boundaries, pick values whose product with 100 is exact in floating point, such as 0.25 or 0.5); and the standard system checks in ARCHITECTURE.md. Tests build `Content` with hand-made `EventDef`s.
+**Tests live in:** `tests/test_events.py`, whose stub tests session 26 replaces. If it nears 300 lines, split it by topic, with shared code in `tests/events_helpers.py` (D29), and list the files in the report.
+**(session 26) Also:** making events real changes the end-to-end result on purpose, so session 26 regenerates it in the same commit (D17; the new expected result is in the end-to-end section). The docstring names the old heading "events.py, buildings.py, economy.py (systems)" and restates the stub and its "Later" plans: point it at this section.
+
+---
+
+## economy.py (system, stub)
 
 **Public:** `propose(world: World, content: Content, rng: random.Random) -> list[Change]`, the same signature as every system.
-**Behaviour (stub):** each returns a new empty list on every call, for any world. Its arguments are unused and unchecked, and it never draws from `rng`.
+**Behaviour (stub):** it returns a new empty list on every call, for any world. Its arguments are unused and unchecked, and it never draws from `rng`.
 **Tests must cover:** an empty list for a default world and for a world with no colonists, a different list object on each call, and the standard system checks in ARCHITECTURE.md.
-**Tests live in:** `tests/test_events.py` and `tests/test_economy.py`.
-**Later:**
-- `events`: reads `content.events` and picks events with `rng`. Returns each event's effects as changes, plus a `log` change with the event text, and logs any death its own changes cause. Before its contract, decide: where season names live (`content` can't import `clock`); which `rng` methods it may use (only `random()` keeps its numbers across Python versions); where small `Change` builders shared by systems, and the 0-100 stat range, live.
-- `economy`: trade offers, price changes, supply ship visits.
-
-Making either one real changes the end-to-end result on purpose (D17).
-**Next time these modules are opened:** their docstrings name the old heading "events.py, buildings.py, economy.py (systems)" and restate the stub behaviour and the "Later" plans; point them at this section.
+**Tests live in:** `tests/test_economy.py`.
+**Later:** trade offers, price changes, supply ship visits. Making it real changes the end-to-end result on purpose (D17), and fails the engine's stub-pinning test on purpose (D41).
+**Next time this module is opened:** its docstring names the old heading "events.py, buildings.py, economy.py (systems)" and restates the stub behaviour and the "Later" plans; point it at this section.
 
 ---
 
@@ -267,7 +359,7 @@ Making either one real changes the end-to-end result on purpose (D17).
 - `is_game_over(world: World) -> bool`: `True` when no colonist in `world.colonists` is alive (a world with no colonists counts as over), otherwise `False`. It looks only at each colonist's `alive` flag, never at health (D14). It never raises and never changes the world.
 
 **`apply_changes` details:**
-- It checks every column of the change table: `adjust_resource` needs field `""`, and `log` needs target `""`, field `""` and amount 0. Anything else raises `ChangeError`. Each change is checked before the dead-colonist skip, so a bad change to a dead colonist still raises.
+- It checks every column of the change table: `adjust_resource` needs field `""`, `adjust_colonist` a field in `models.COLONIST_STATS` (session 23; until then engine's private `_COLONIST_FIELDS`, the same three names), and `log` needs target `""`, field `""` and amount 0. Anything else raises `ChangeError`. Each change is checked before the dead-colonist skip, so a bad change to a dead colonist still raises.
 - "Unknown resource id" means not in `world.resources`, so a change can never add a resource.
 - An `adjust_resource` change that leaves the resource below 0 raises `ChangeError`, judged on the running total, with the amounts in the message (`from 3 to -7`). Exactly 0 is fine. This applies even to a resource that was already below 0, which only a hand-made world can have; a negative amount that no change touches is left alone, because `apply_changes` checks changes, not the world.
 - Colonist stats clamp to 0-100. A colonist dies when a health change leaves their health at 0; hunger or mood at 0 never kills. The dead stay in `world.colonists`.
@@ -282,9 +374,9 @@ Making either one real changes the end-to-end result on purpose (D17).
 **Messages:** `ChangeError` and `OrderError` messages give the position in the list (`index 2`) and, for a change, its `source`. Within `run_day`, a change's index is its position in the failing system's own list, not in the whole day's `applied`.
 **Raises:** `ChangeError` (from `apply_changes`); `OrderError` (above); `ValueError` from `clock` for a hand-made world whose day is below 1; and any error a system raises, such as `ContentError` from `buildings` for a building whose type isn't in `content.buildings` (only a hand-made world, since `setup.fit_world` refuses unknown types).
 **Must not:** print, read files, or keep state between calls.
-**Tests must cover:** `make_rng` gives the same sequence for the same arguments and different sequences for different systems or days; each change kind; colonist clamping at both ends; a resource overdraw raises and landing exactly on 0 doesn't; death at health 0 and skipping changes to dead colonists; every `ChangeError` case; `run_day` advances the date by exactly one day; the same inputs give the same `DayResult`; the input world is untouched; a later system sees an earlier system's changes and an earlier one doesn't see a later one's, using monkeypatched fake systems; each system gets its own generator from the start-of-day date; the order of `applied` and `log` across systems; a failure in a later system gives no partial result; the stub-pinning test from session 7 (with the real systems and a world without buildings, only `people` changes the world, so it fails on purpose when `events` or `economy` gets real behaviour); `is_game_over` (everyone alive, some dead, all dead, no colonists, a real `bool` returned, input untouched).
+**Tests must cover:** `make_rng` gives the same sequence for the same arguments and different sequences for different systems or days; each change kind; colonist clamping at both ends; a resource overdraw raises and landing exactly on 0 doesn't; death at health 0 and skipping changes to dead colonists; every `ChangeError` case; `run_day` advances the date by exactly one day; the same inputs give the same `DayResult`; the input world is untouched; a later system sees an earlier system's changes and an earlier one doesn't see a later one's, using monkeypatched fake systems; each system gets its own generator from the start-of-day date; the order of `applied` and `log` across systems; a failure in a later system gives no partial result; the stub-pinning test from session 7 (with the real systems, helpers' content and a world without buildings, only `people` changes the world; helpers' content has no events, so `events` proposes nothing there and the test pins `economy`, failing on purpose when `economy` gets real behaviour, D41); `is_game_over` (everyone alive, some dead, all dead, no colonists, a real `bool` returned, input untouched).
 **Tests live in:** `tests/test_engine_apply_changes.py` (297 lines: split it by topic before adding to it), `tests/test_engine_run_day.py`, `tests/test_engine_systems.py` and `tests/test_engine_game_over.py`.
-**Next time this module is opened:** when "Player orders" adds the first new change kind, move `apply_changes` and its checks into their own module. The docstring mentions "decisions included" and the history of session 15; point it at this section.
+**Next time this module is opened:** when "Player orders" adds the first new change kind, move `apply_changes` and its checks into their own module. The docstring mentions "decisions included" and the history of session 15; point it at this section. If the stub-pinning test's comments say it pins `events`, make them say `economy` (D41).
 
 ---
 
@@ -440,8 +532,18 @@ The failed-save test doesn't predict the message, because a write error can name
 - Day 44: Cleo's health reaches 0 and `alive` becomes false; the log is the shortage line, then `Cleo has died of hunger.`
 - Days 45 to 60: Ava and Ben eat the bay's 2 food each day, so food ends every day at 0 and the logs are empty.
 - `game_over` is false throughout.
+
+**(session 26) Expected result with events:** making events real, with the seven events in `data/events.json`, changes the run, so session 26 regenerates the file with the reason "events are real" (D17). Worked out by the control from the contracts, the new run is as follows, and this list replaces the one above:
+- Six days have an event, and its line is the day's first log line: days 5 and 56, `The sky clears, and everyone stays up to watch the stars.` (every living colonist's mood +5); day 10, `Ben twists an ankle on the loose rocks.` (Ben's health 90 from then on); days 12 and 25, `A supply pod from the orbital station lands near the colony.` (+6 food); day 43, `Cleo finds a patch of edible lichen by the ridge.` (+3 food, and Cleo's mood +5). No other day has an event.
+- Food falls by 1 a day from 29 on day 1, except that it ends day 12 at 24, day 25 at 17 and day 43 at 2. It is 0 at the end of day 42, day 45 and every day from 46.
+- Day 46: the first `Not enough food for everyone today.` Ava and Ben eat, and Cleo (`c3`) goes without. That line is logged every day until day 59; on day 56 it comes after the event's line.
+- Cleo's hunger goes 20, 40, 60, 80, then stays at 100. From day 50 she is starving: health 90 and mood 75 that day, then 10 less health and 5 less mood each day, except that on day 56 the event's +5 mood cancels that day's loss.
+- Day 59: Cleo's health reaches 0 and `alive` becomes false; the log is the shortage line, then `Cleo has died of hunger.`
+- Day 60: the log is empty. Ava ends at health 100, hunger 0 and mood 80, and Ben at health 90, hunger 0 and mood 80.
+- `game_over` is false throughout.
+
 **Compare:** the test compares the record with the file as data: same values, same JSON types (`1`, `1.0` and `true` differ) and same order, including resource order. Whitespace, line endings and a UTF-8 byte order mark in the file don't count. On a mismatch, the failure names the first day and field that differ (`day 2, field colonists[1].hunger: expected 10, got 25`).
-**Updating:** with the environment variable `OUTPOST_UPDATE_EXPECTED` set to `1` (surrounding spaces ignored), the test writes the file instead of comparing, creating `tests/expected/` if needed, and passes with a pytest warning saying the file was rewritten (D19). A missing file fails with the PowerShell, Command Prompt and bash commands that create it; a damaged one fails with the `git checkout` command that restores it. Every update is logged in LOG.md with the reason, in the same commit as the change that caused it (D17); never update it just to make a failure go away.
+**Updating:** with the environment variable `OUTPOST_UPDATE_EXPECTED` set to `1` (surrounding spaces ignored), the test writes the file instead of comparing, creating `tests/expected/` if needed, and passes with a pytest warning saying the file was rewritten (D19). A missing file fails with the PowerShell, Command Prompt and bash commands that create it; a damaged one fails with the `git checkout` command that restores it. Every update is committed together with the change that caused it, and its reason goes into the session's report and then LOG.md (D17); never update it just to make a failure go away.
 **Must not:** read or write anything except `data/` and the expected file, or use `ui` or the console. (Nothing checks this; it is a rule for whoever changes the test.)
 **Tests:** the 60-day comparison; running the 60 days twice gives identical records; the record has exactly 60 entries; the exact bytes of a written file; the wording of the mismatch message.
 **Next time this module is opened:** the module docstring restates the run (seed, day count, comparison rules); point it at this section.
@@ -450,7 +552,7 @@ The failed-save test doesn't predict the message, because a write error can name
 
 ## tools/make_prompt.py: one session's prompt in one file
 
-**Purpose:** build one session's prompt as a single file, so the human pastes one thing instead of assembling sections and files by hand. It is a tool for the human, not part of the game.
+**Purpose:** build one session's prompt as a single file, so the human pastes one thing instead of assembling sections and files by hand. It is a tool for the human, not part of the game. Since session 23, sessions run in Claude Code, which reads the docs itself, so the tool is no longer part of the routine (D36); it stays, with its tests, for a session run in a chat.
 **Run:** from the repo root, for example:
 
 ```

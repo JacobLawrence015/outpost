@@ -323,3 +323,8 @@ Log
 - a missing data folder returns 1 and shows the message;
 - closed input exits with code 0.
 **Also check by hand:** run `python -m outpost`, press Enter five times, type `save`, type `quit`, run it again and load the save.
+**Decided in the __main__ session:**
+- A new game's random seed is `random.randrange(2**31)`, a whole number from 0 to 2,147,483,647. The limit is a private constant, `_SEED_LIMIT`.
+- `seed` only affects a new game. A loaded game keeps the seed stored in its save.
+- An order kind `__main__` doesn't handle gets `HELP_TEXT`, like an unknown command, and is never sent to the engine.
+- The tests compare the whole output with an exact transcript, so they rely on `ui.show` adding one newline and `ui.ask` printing its prompt with no newline.

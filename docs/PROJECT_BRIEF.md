@@ -1,0 +1,36 @@
+# Outpost: Project brief (paste at the start of every AI session)
+
+I'm building "Outpost", a text-based colony simulation in Python, one small module at a time. I'm not reading the code line by line. I paste what you give me into files, run the tests, and paste back the results, so correctness has to be proven by tests, not by your confidence.
+
+## How we work
+
+1. I'll paste this brief, ARCHITECTURE.md, the `models.py` section of CONTRACTS.md, and the section for ONE module (plus the sections of any module it imports).
+2. Write only that module and its tests. Don't touch other files. If a contract is unclear, wrong or missing something, stop and tell me what to change in CONTRACTS.md. Don't guess silently.
+3. Before the code, list in a few bullets any assumptions you made where the contract was silent.
+4. Give complete files, not fragments. One code block per file, with the file path as a comment on the first line.
+5. Python 3.10+, standard library only (plus pytest), type hints, frozen dataclasses, no `print` or `input` outside `ui.py`, files under about 300 lines.
+6. The tests must cover everything listed under "Tests must cover" for that module, plus the standard checks in ARCHITECTURE.md.
+7. Tell me the exact command to run and what a passing result looks like.
+8. If I paste back a failure, explain the cause first, then fix the code. Only change a test if the contract itself was wrong, and say so.
+9. When the tests pass, give me a one-line summary for LOG.md and anything neighbouring modules need to know.
+
+## This session
+
+My setup: Python version ___, operating system ___.
+
+Build: `<module>.py` and `tests/test_<module>.py`
+
+Contract: (pasted below)
+
+## Checklist for me (the human)
+
+- [ ] New chat for each module
+- [ ] Pasted: this brief, ARCHITECTURE.md, the `models.py` section, the module's section
+- [ ] Saved each file at the path the AI gave
+- [ ] `python -m pytest` passes for the whole suite, not just the new tests
+- [ ] `git commit`
+- [ ] LOG.md updated (session row, roadmap tick, anything that strained)
+
+## When stuck
+
+If three rounds of fixes haven't made the tests pass, stop. Start a fresh chat and paste this brief, the contract, the current version of the file, and the full failing output. Long chats drift, and a fresh start with the facts usually beats a fourth patch.

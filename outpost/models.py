@@ -7,16 +7,15 @@ Data only. Every type is a frozen dataclass with no logic beyond what
 @dataclass generates, and nothing here checks values: limits such as
 "0 to 100" are kept by the code that creates and changes these objects.
 
-Collections inside these types are tuples, except the `resources` mappings,
-which are plain dicts. Frozen stops a field being reassigned but cannot stop
-a dict being changed in place, so treat every `resources` dict as read-only:
-to change amounts, build a new dict. Because they hold dicts, World, Content
-and DayResult cannot be hashed.
+Collections inside these types are tuples, except the mappings, which are
+plain dicts. Frozen stops a field being reassigned but cannot stop a dict
+being changed in place, so treat every dict here as read-only: to change
+amounts, build a new dict. Types that hold a dict cannot be hashed.
 
 Imports nothing from the project.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 # --- Time ---------------------------------------------------------------------
 
@@ -97,7 +96,8 @@ class DayResult:
     """What engine.run_day returns."""
 
     world: World  # the world after the day
-    applied: tuple[Change, ...]  # every change applied, in order
+    # every change handed to apply_changes, in order, skipped ones included
+    applied: tuple[Change, ...]
     log: tuple[str, ...]  # lines to show the player, in order
 
 
@@ -114,10 +114,23 @@ class ResourceDef:
 
 
 @dataclass(frozen=True)
+class BuildingDef:
+    """One building type as defined in data/."""
+
+    id: str
+    name: str
+    produces: dict[str, int]  # resource id -> amount made per day; read-only
+    upkeep: dict[str, int]  # resource id -> amount used per day; read-only
+    start_count: int  # how many a new colony starts with
+
+
+@dataclass(frozen=True)
 class Content:
-    """All game content loaded from data/. Buildings and events come later."""
+    """All game content loaded from data/. Events come later."""
 
     resources: dict[str, ResourceDef]  # keyed by resource id; read-only
+    # keyed by building type id; read-only
+    buildings: dict[str, BuildingDef] = field(default_factory=dict)
 
 
 # --- Errors -------------------------------------------------------------------

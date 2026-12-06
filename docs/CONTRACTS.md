@@ -131,10 +131,10 @@ Later: `EventDef`, with `Content.events` (also last, with a default).
 - `resources` dicts (and, from session 13, `BuildingDef.produces`, `BuildingDef.upkeep` and `Content.buildings`) are the only mutable parts. Never write into one; to change amounts, build a new dict (`dict(world.resources)`), because `dataclasses.replace` keeps the same dict object.
 - A test that checks a system "does not modify the world" must snapshot with `copy.deepcopy(world)` before calling `propose`, then compare. `before = world` compares the world with itself and always passes.
 - Types aren't checked at runtime. A list where a tuple belongs is accepted but compares unequal to the tuple version, so code that builds these types from JSON must turn lists into tuples.
-- `World`, `Content` and `DayResult` can't be hashed (they hold dicts), so don't use them as dict keys or in sets.
+- `World`, `BuildingDef`, `Content` and `DayResult` can't be hashed (they hold dicts), so don't use them as dict keys or in sets.
 
 **Tests must cover:** each type can be built and compared for equality; assigning to a field raises `dataclasses.FrozenInstanceError`; each error class is a subclass of `OutpostError`. From session 13 also: `BuildingDef`; `Content(resources=...)` alone gets an empty `buildings` dict, a new one each time (not shared between instances); `buildings` is the last field.
-**Session 13 notes:** split `tests/test_models.py` by topic (world types; changes, orders and results; content definitions), since it is already 295 lines. Fix the `applied` comment in `models.py` to match the one above.
+**Tests live in:** `tests/test_models_world.py` (Date, Colonist, Building, World), `tests/test_models_changes.py` (Change, Order, DayResult), `tests/test_models_content.py` (ResourceDef, BuildingDef, Content) and `tests/test_models_errors.py` (the error classes, and the check that `models.py` defines nothing else). When a type is added or removed, update the `CONTRACT` and `SAMPLES` tables in its file, and `DATA_TYPES` in `tests/test_models_errors.py`.
 
 ---
 

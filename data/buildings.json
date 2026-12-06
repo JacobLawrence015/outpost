@@ -1,0 +1,9 @@
+[
+  {
+    "id": "hydroponics",
+    "name": "Hydroponics bay",
+    "produces": {"food": 2},
+    "upkeep": {},
+    "start_count": 1
+  }
+]

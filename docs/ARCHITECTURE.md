@@ -14,7 +14,7 @@ It is also an experiment: how large can a project get when an AI writes all the 
 ```
 outpost-project/         repo root
   docs/                  ARCHITECTURE.md, CONTRACTS.md, LOG.md, PROJECT_BRIEF.md
-  data/                  resources.json now; buildings.json and events.json later
+  data/                  resources.json and buildings.json now; events.json later
   outpost/               the Python package
     __init__.py          empty
     __main__.py          composition root and main loop; no game rules

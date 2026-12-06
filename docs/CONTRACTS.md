@@ -178,6 +178,13 @@ Later: `EventDef`, with `Content.events` (also last, with a default).
 - **v1 data:** add `data/buildings.json` with one building type: `{"id": "hydroponics", "name": "Hydroponics bay", "produces": {"food": 2}, "upkeep": {}, "start_count": 1}`. Nothing uses it until sessions 15 and 18, so the end-to-end result doesn't change.
 - **Other files this session may touch:** if `tests/test_end_to_end.py` checks that only `data/resources.json` is opened, widen that check to any file in `data/`, which is what its contract says.
 - **Tests must cover:** a valid buildings file; no buildings file; each new `ContentError` case (missing or wrongly typed fields, an amount below 1, a negative `start_count`, a duplicate id, an unknown resource id in `produces` and in `upkeep`); `food` missing; deep nesting and a huge number in each file; file order kept in `buildings` and in each dict.
+**Decided in the content session (14):**
+- resources.json is checked completely (entries, then `food`) before buildings.json is read. Inside an entry, fields are checked in the order listed (id, name, produces, upkeep, start_count); inside produces and upkeep, pairs in file order, the resource id before its amount. A duplicate id is reported after the entry's own fields pass. The first problem found is the one reported.
+- `[]` in buildings.json means no building types, like a missing file. Only a missing file counts as missing: a buildings.json that exists but can't be read is a `ContentError`.
+- Ids match exactly: `"Food"` is not `food`, and a building id is never a resource id.
+- A key repeated inside one JSON object follows Python's `json`: the last one wins, silently.
+- Messages: `Python can't read this JSON: it is nested too deeply` / `...: a number in it has more than 4300 digits`; `"produces" must be an object {...}, got ...`; `"produces" amount for "food" must be a whole number, got ...` / `must be at least 1, got 0`; `"start_count" must not be negative, got -1`; for buildings.json, `the file must hold a list [...] of building types`.
+- A bad value nested too deeply to quote back is shown as `[...]` or `{...}` (D28).
 
 ---
 

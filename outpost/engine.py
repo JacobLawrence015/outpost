@@ -1,5 +1,5 @@
 # outpost/engine.py
-"""Engine: build a new game's first world, run one day, apply changes.
+"""Engine: start a new game, run one day, apply changes, check for game over.
 
 Implements the "engine.py" section of CONTRACTS.md, and the steps in
 "One day, step by step" in ARCHITECTURE.md.
@@ -24,6 +24,8 @@ Decided here where the contract is silent:
   random outcome for that system, so treat it as a contract change.
 - Only an order's kind is checked. Several end_day orders still run one
   day, and target and args on end_day are ignored.
+- is_game_over looks only at each colonist's alive flag, never at health,
+  so a colonist at health 0 who is still marked alive keeps the game going.
 
 Imports models, clock and the four system modules.
 """
@@ -170,6 +172,17 @@ def run_day(world: World, content: Content, orders: Sequence[Order]) -> DayResul
         applied=tuple(changes),
         log=tuple(change.reason for change in changes if change.kind == "log"),
     )
+
+
+def is_game_over(world: World) -> bool:
+    """Return True when no colonist in world.colonists is alive, else False.
+
+    A world with no colonists counts as over. Only each colonist's alive
+    flag is read: the dead stay in world.colonists and simply don't count,
+    and nothing else about the world (resources, date, buildings) matters.
+    It never raises and never changes the world.
+    """
+    return not any(colonist.alive for colonist in world.colonists)
 
 
 # --- Helpers ------------------------------------------------------------------

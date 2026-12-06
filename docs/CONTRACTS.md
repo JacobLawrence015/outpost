@@ -199,7 +199,7 @@ All three have the same signature as `people`: `propose(world: World, content: C
 
 ## engine.py
 
-**Purpose:** create a world, run one day, apply changes.
+**Purpose:** create a world, run one day, apply changes, say when the game is over.
 **Constants:** `START_HEALTH = 100`, `START_HUNGER = 0`, `START_MOOD = 70`.
 **Public:**
 - `new_world(content: Content, seed: int, colonist_names: Sequence[str]) -> World`: the only place a new game's first world is built. The caller (`__main__`) chooses the seed and the names. Day 1 (`Date(1)`); the given `seed`; each resource in `content.resources` at its `start_amount`, in content order; one colonist per name, in order, with ids `c1`, `c2`, ... and `START_HEALTH`, `START_HUNGER`, `START_MOOD`, alive; no buildings. The names may be an empty sequence.
@@ -220,6 +220,8 @@ All three have the same signature as `people`: `propose(world: World, content: C
 - `run_day` checks only each order's `kind`, all before any system runs. Several `end_day` orders still run one day; `target` and `args` on `end_day` are ignored.
 - `new_world` takes resource ids from the `content.resources` keys and trusts `content` to have checked the amounts. Ids carry on `c10`, `c11`, ...; duplicate names are allowed.
 - `ChangeError` and `OrderError` messages give the position in the list (`index 2`) and, for a change, its `source`.
+- `is_game_over` looks only at each colonist's `alive` flag, never at health: a colonist at health 0 who is still marked alive keeps the game going.
+
 ---
 
 ## persistence.py

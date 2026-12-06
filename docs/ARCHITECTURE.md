@@ -6,7 +6,7 @@ It is also an experiment: how large can a project get when an AI writes all the 
 
 ## The two rules
 
-1. **Engine in code, content in data.** Resources, buildings and events are defined in JSON files in `data/`. Code interprets them and never hard-codes them, so adding content should not mean changing the engine. (v1 exceptions: the starting colonists are code, not data. Their names are in `__main__` and their starting stats are constants in `engine.py` (`setup.py` from session 15). They move to data with scenarios. And `people` needs a resource with the id `food`, so `content` refuses data without one from session 14.)
+1. **Engine in code, content in data.** Resources, buildings and events are defined in JSON files in `data/`. Code interprets them and never hard-codes them, so adding content should not mean changing the engine. (v1 exceptions: the starting colonists are code, not data. Their names are in `__main__` and their starting stats are constants in `setup.py`. They move to data with scenarios. And `people` needs a resource with the id `food`, so `content` refuses data without one.)
 2. **Systems propose, the engine applies.** Each system module (`people`, `buildings`, `events`, `economy`) reads the world and returns a list of `Change` objects. A system never creates or modifies a `World`; only `engine.apply_changes` applies changes. (Other modules build worlds from scratch: `new_world` for a new game, `persistence.load_world` from a save, and `run_day` moves the date.)
 
 ## Folder layout
@@ -26,12 +26,13 @@ outpost-project/         repo root
     events.py            system: random events
     economy.py           system: trade and prices
     engine.py            runs one day; applies changes
-    setup.py             new game's first world; fitting a loaded world to the data (from session 15)
+    setup.py             new game's first world; fitting a loaded world to the data
     persistence.py       save and load
     ui.py                text screens, command parsing, and the only print/input
   tests/                 test files per module (split by topic when long), helpers.py,
                          main_helpers.py (shared by the __main__ tests), test_end_to_end.py,
                          and expected/ (the end-to-end saved result)
+  tools/                 make_prompt.py: builds one session's prompt to paste (session 19)
 ```
 
 Run the game with `python -m outpost` and the tests with `python -m pytest`, both from the repo root.
@@ -43,8 +44,8 @@ Every session gets this file but only some contract sections: the `models.py` an
 | Job | Owner |
 |---|---|
 | Load and validate data files, including cross-checks between them | `content` |
-| Create the first `World` for a new game, including starting buildings | `engine.new_world`; from session 15, `setup.new_world` (`__main__` supplies the seed and the colonist names) |
-| Fit a loaded world to the data (add missing resources, refuse unknown ids) | `setup.fit_world` (from session 15), called by `__main__` straight after loading (from session 17) |
+| Create the first `World` for a new game, including starting buildings | `setup.new_world` (`__main__` supplies the seed and the colonist names) |
+| Fit a loaded world to the data (add missing resources, refuse unknown ids) | `setup.fit_world`, called by `__main__` straight after loading |
 | Run one day and apply changes | `engine.run_day`, `engine.apply_changes` |
 | Dates and seasons | `clock` |
 | Colonist needs (food, hunger, health) | `people` |
@@ -54,14 +55,15 @@ Every session gets this file but only some contract sections: the `models.py` an
 | Screens, command and yes/no parsing, all print and input | `ui` |
 | Wiring, seed choice, main loop, the starting crew's names | `__main__` |
 | Decide whether the game is over (no living colonists) | `engine.is_game_over`; `__main__` checks it before each command and stops |
-| The end-to-end 30-day test | its own session (roadmap item 11); with `content`, the only tests that read the real `data/` files |
+| The end-to-end 30-day test | `tests/test_end_to_end.py`; with the `content` tests, the only tests that read the real `data/` files |
+| Build a session's prompt from the docs and files | `tools/make_prompt.py` (session 19) |
 
 ## One day, step by step
 
 `engine.run_day(world, content, orders)` does this, in order:
 
 1. Check the orders. In v1 the only order the engine accepts is `end_day`.
-2. Run the systems one after another, in this fixed order: `events`, `buildings`, `people`, `economy`. For each one: make its random generator with `make_rng(world.seed, world.date.day, system_name)` (the start-of-day date), call its `propose(current, content, rng)`, and apply its changes at once with `apply_changes`. Each system plans from the world the systems before it left, so food a building used up is gone before `people` hands out meals. (From session 12. Before that, every system saw the start-of-day world and one combined list was applied; see D4 and D20 in LOG.md.)
+2. Run the systems one after another, in this fixed order: `events`, `buildings`, `people`, `economy`. For each one: make its random generator with `make_rng(world.seed, world.date.day, system_name)` (the start-of-day date), call its `propose(current, content, rng)`, and apply its changes at once with `apply_changes`. Each system plans from the world the systems before it left, so food a building used up is gone before `people` hands out meals. (D20)
 3. Move the date on with `clock.next_date`.
 4. Return a `DayResult`: the new world, every change handed to `apply_changes` in order (including changes skipped because their colonist was already dead), and the log lines for the player (the text of the `log` changes).
 
@@ -75,6 +77,7 @@ Every session gets this file but only some contract sections: the `models.py` an
 | `people`, `buildings`, `events`, `economy` | `models`, `clock` |
 | `engine` | `models`, `clock`, the four system modules |
 | `__main__` | everything |
+| `tools/make_prompt.py` | nothing (standard library only; not part of the game) |
 
 No system imports another system. Nothing but `__main__` imports `engine`. If a module seems to need something from a sibling, that data belongs in `models` or in the `World`, so raise it as a contract change.
 
@@ -85,6 +88,8 @@ No system imports another system. Nothing but `__main__` imports `engine`. If a 
 - Randomness comes only from a `random.Random` instance passed in; never call module-level `random` functions. The one exception: `__main__` picks the seed for a new game.
 - Each file except the empty `outpost/__init__.py` starts with a docstring saying what it is for and which CONTRACTS.md section it implements. Docstrings point at the contract rather than restating it, and explain only what the code itself needs explaining, so a contract change has one place to update.
 - A new field on a shared dataclass goes last, with a default (`field(default_factory=dict)`, `()` and so on), so existing code and tests keep working until their own session. Build dataclasses from data with keyword arguments, never by position.
+- A yes/no question's "no" must be the safe way out, because closed input answers no (`ui.ask` returns `"quit"`, which `ui.parse_yes_no` reads as no). A question like "Really quit?" whose no goes back to the prompt would loop forever.
+- Files use LF line endings. The root `.gitattributes` (`* text=auto`) makes Git store every text file with LF whatever the working copy has, so a delivered file never needs to match the line endings of the one it replaces.
 - Keep files under about 300 lines. If a module needs more, propose a split instead of writing a longer file.
 - Data problems (bad JSON, bad save file, bad change) raise the exceptions defined in `models.py`, with a message saying what was wrong and where. Wrong arguments from our own code raise `ValueError`.
 
@@ -102,6 +107,8 @@ No system imports another system. Nothing but `__main__` imports `engine`. If a 
 1. Edit CONTRACTS.md first.
 2. List every affected module in LOG.md, as a run of sessions that each leave the whole suite passing.
 3. Update those modules one at a time, one session each, with their tests.
+
+Each CONTRACTS.md section describes the code as it is now; the history stays in LOG.md. A decision goes into the part of the section it belongs to and replaces any text it contradicts. Don't add it as a new block after the old text (D30).
 
 Code never gets ahead of CONTRACTS.md. A session may also touch other files only where its own change forces it: import lines and references to names it moves, test data folders and fixtures, and the end-to-end saved result (D17). It never changes another module's behaviour or another module's test expectations, and it lists every such file in its summary.
 

@@ -4,14 +4,14 @@ Update this after every module. Paste it into a session when the AI needs to kno
 
 ## Status
 
-Phase 0 (setup) in progress. Modules 1 (models.py), 2 (tests/helpers.py), 3 (content.py), 4 (clock.py), 5 (people.py), 6 (the events.py, buildings.py and economy.py stubs), 7 (engine.py), 8 (persistence.py) and 9 (ui.py) done. Next up: module 10, __main__.py.
+Phase 0 (setup) in progress. Modules 1 (models.py), 2 (tests/helpers.py), 3 (content.py), 4 (clock.py), 5 (people.py), 6 (the events.py, buildings.py and economy.py stubs), 7 (engine.py), 8 (persistence.py) and 9 (ui.py) done. Next up: 9b (engine.is_game_over), then module 10, __main__.py.
 
 ## Roadmap
 
 Tick a box only when the module's tests pass, the whole suite passes, and the work is committed.
 
 ### Phase 0: Setup
-- [ ] Repo, virtual environment, pytest, `.gitignore`, and the four docs committed
+- [x] Repo, virtual environment, pytest, `.gitignore`, and the four docs committed
 
 ### Phase 1: Walking skeleton (the simplest working version of every piece)
 - [x] 1. `models.py` and `tests/test_models.py`
@@ -23,11 +23,12 @@ Tick a box only when the module's tests pass, the whole suite passes, and the wo
 - [x] 7. `engine.py` (including `new_world`) and `tests/test_engine.py`
 - [x] 8. `persistence.py` and `tests/test_persistence.py`
 - [x] 9. `ui.py` and `tests/test_ui.py`
+- [ ] 9b. `engine.is_game_over` and `tests/test_engine_game_over.py` (reopens module 7 for one small addition)
 - [ ] 10. `__main__.py`: the first playable day
 - [ ] 11. End-to-end test: a seeded 30-day run compared with a saved result
 
 ### Phase 2: Deepen (one module per session, in this order)
-- [ ] Buildings and production (adds `BuildingDef`, `Content.buildings`, the `add_building` change)
+- [ ] Buildings and production (adds `BuildingDef`, `Content.buildings`, the `add_building` change).  First decide how old saves cope with new resources: a loaded world isn't checked against `content` (see "Where it strained", 2026-10-28).
 - [ ] Events (adds `EventDef`, `Content.events`). First settle the same-day interaction problem in "Where it strained" (5 modules, 2026-10-27): people decides meals and deaths from the start-of-day world.
 - [ ] Player orders: build, assign jobs
 - [ ] Economy and supply ships
@@ -73,6 +74,7 @@ One row per AI session. "Rounds" is how many times you pasted code or errors bac
 - D10: `apply_changes` treats every column of the change table as a rule, so a malformed change from any system fails loudly rather than being ignored.
 - D11: `save_world` refuses a world that `load_world` would reject (`ValueError`, before touching any file), so a bug can never replace a good save with one the game can't load.
 - D12: Save files are written as bytes with LF line endings, so the same world gives the same file on every system.
+- D13: Game over is `engine.is_game_over(world)` (no living colonists), checked by `__main__` before each command. It lives in the engine so the rule is tested; `run_day` still runs on a finished world and stopping is the caller's job.
 
 ## Where it strained (experiment notes)
 
@@ -94,11 +96,11 @@ Record every time the method struggled: a contract drifted from the code, the AI
 | 2026-10-27 | 6 modules / 1,949 lines | The AI said the section's "same signature as `people`" pointed at a section the session didn't have, and told me to fix CONTRACTS.md. The section already spells the signature out after the colon, so nothing was missing. Caught two turns later when asked to explain the steps; no code or docs changed. | Re-read the section before acting on a contract fix the AI proposes. |
 | 2026-10-27 | 7 modules / 2,923 lines | The engine contract was silent on 8 points: what `applied` holds, whether unused change fields are checked, check-before-skip, what "unknown resource" means, the death rule, rng names, order details, error message format. All decided in the chat. | Pasted the "Decided in the engine session" block into the engine.py section of CONTRACTS.md. |
 | 2026-10-27 | 7 modules / 2,923 lines | engine's tests came to ~970 lines, which broke both "one test file per module" and the ~300-line rule. | Split into tests/test_engine_{new_world,apply_changes,run_day,systems}.py. Added a line to ARCHITECTURE.md's testing conventions allowing tests/test_<module>_<topic>.py when one file would pass 300 lines. |
-| 2026-10-27 | 7 modules / 2,923 lines | Two jobs have no owner in "Who owns what": game over (run_day keeps running days after everyone has died) and the end-to-end test (it needs content.py and a format for the saved result). | Not yet fixed. Add both rows to the table, probably game over → `__main__` or `ui`, end-to-end test → its own session (roadmap item 11). |
+| 2026-10-27 | 7 modules / 2,923 lines | Two jobs have no owner in "Who owns what": game over (run_day keeps running days after everyone has died) and the end-to-end test (it needs content.py and a format for the saved result). | Added both rows to "Who owns what". Game over → `engine.is_game_over` (roadmap 9b, D13); end-to-end test → roadmap item 11.|
 | 2026-10-27 | 7 modules / 2,923 lines | Python only guarantees that `rng.random()` gives the same numbers across versions; `randint`, `choice` and `shuffle` can change after an upgrade, which would shift the saved end-to-end result for no game reason. | Not yet fixed. Mention it in the events contract (prefer `random()`, or note the Python version next to the saved result). |
 | 2026-10-28 | 8 modules / 3,924 lines | The persistence contract was silent on a few points even after the "Decided before" block: what save_world does with a rule-breaking world, the exact message wording and place names, line endings, and JSON that Python can't read (huge numbers, deep nesting). All decided in the chat. | Pasted the "Decided in the persistence session" block into the persistence.py section of CONTRACTS.md. |
 | 2026-10-28 | 8 modules / 3,924 lines | The AI's environment runs Linux, not Windows, so the tests were never run on the system they're for. Windows words "folder instead of a file" errors differently, so those two tests only check the start of the message. | Run the whole suite on Windows before ticking. |
-| 2026-10-28 | 8 modules / 3,924 lines | Two jobs have no owner in "Who owns what": creating a saves folder (save_world doesn't create folders), and checking that a loaded save's resource ids exist in data/ (persistence may only import models). | Not yet fixed. Settle both before module 10 (`__main__.py`) uses persistence: probably the saves folder → `__main__`, the resource check → `engine` or `__main__`. |
+| 2026-10-28 | 8 modules / 3,924 lines | Two jobs have no owner in "Who owns what": creating a saves folder (save_world doesn't create folders), and checking that a loaded save's resource ids exist in data/ (persistence may only import models). | Saves folder: not needed in v1 (`SAVE_PATH` is in the working directory). Resource-id check: deferred to Phase 2, attached to the buildings item; a mismatch fails loudly with a `ChangeError` meanwhile. Both written into the `__main__.py` section.|
 | 2026-10-29 | 9 modules / 4,602 lines | The agreed check "HELP_TEXT must mention e, s and q" would have proved nothing if written the obvious way: the letters e and s are inside "Commands". Caught by the AI before writing the test. | Test matches whole words. Agreed tests that check text need saying how, not just what. |
 | 2026-10-29 | 9 modules / 4,602 lines | The AI's environment could no longer download packages or Python versions, so ui ran only on 3.11 to 3.13, where module 8 had also covered 3.10 and 3.15b4. What the AI can test changes from session to session. | Run the whole suite on Windows before ticking (already the rule), and record in each row which versions the AI actually ran. |
 

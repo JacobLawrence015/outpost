@@ -206,10 +206,11 @@ All three have the same signature as `people`: `propose(world: World, content: C
 - `make_rng(seed: int, day: int, system_name: str) -> random.Random`: returns `random.Random(f"{seed}:{day}:{system_name}")`.
 - `apply_changes(world: World, changes: Sequence[Change]) -> World`: returns a new world and leaves the input untouched. Changes are applied one at a time, in order, with the rules in the table under "Changes" above. It does not move the date.
 - `run_day(world: World, content: Content, orders: Sequence[Order]) -> DayResult`: runs the steps in "One day, step by step" in ARCHITECTURE.md.
+- `is_game_over(world: World) -> bool`: `True` when no colonist in `world.colonists` is alive (a world with no colonists counts as over), otherwise `False`. It never raises and never changes the world.
 
 **Raises:** `ChangeError` (from `apply_changes`); `OrderError` for any order other than `end_day` (an empty `orders` is treated as `end_day`).
 **Must not:** print, read files, or keep state between calls.
-**Tests must cover:** `new_world` (day 1, the given seed, resources from `start_amount` in content order, colonist ids and starting stats, no buildings, an empty name list); `make_rng` gives the same sequence for the same arguments and different sequences for different systems or days; each change kind; clamping at both ends; death at health 0 and skipping changes to dead colonists; every `ChangeError` case; `run_day` advances the date by exactly one day; the same inputs give the same `DayResult`; the input world is untouched; with the stub systems, only `people` changes affect the world.
+**Tests must cover:** `new_world` (day 1, the given seed, resources from `start_amount` in content order, colonist ids and starting stats, no buildings, an empty name list); `make_rng` gives the same sequence for the same arguments and different sequences for different systems or days; each change kind; clamping at both ends; death at health 0 and skipping changes to dead colonists; every `ChangeError` case; `run_day` advances the date by exactly one day; the same inputs give the same `DayResult`; the input world is untouched; with the stub systems, only `people` changes affect the world; `is_game_over` (everyone alive, some dead, all dead, no colonists, a real `bool` returned, input untouched), in `tests/test_engine_game_over.py`.
 **Decided in the engine session** (the contract was silent on these):
 - `DayResult.applied` is every change handed to `apply_changes`, in order: log changes, changes clamped to no effect, and changes skipped because their colonist was already dead. (No skip can happen within a v1 day; this matters once events can kill.)
 - `apply_changes` checks every column of the change table: `adjust_resource` needs field `""`, and `log` needs target `""`, field `""` and amount 0. Anything else raises `ChangeError`. Each change is checked before the dead-colonist skip, so a bad change to a dead colonist still raises.
@@ -293,11 +294,30 @@ Log
 ## `__main__.py`
 
 **Purpose:** wire the modules together and run the game loop. Contains no game rules.
-**Constants:** `DATA_DIR = Path("data")`, `SAVE_PATH = Path("savegame.json")`, `COLONIST_NAMES = ("Ava", "Ben", "Cleo")`.
+**Constants:** `DATA_DIR = Path("data")`, `SAVE_PATH = Path("savegame.json")`, `COLONIST_NAMES = ("Ava", "Ben", "Cleo")`, `LOAD_PROMPT = "Load saved game? (y/n) "`, `SAVED_TEXT = "Game saved."`, `GAME_OVER_TEXT = "Everyone has died. Game over."`.
+**Public:** `main(*, data_dir: Path = DATA_DIR, save_path: Path = SAVE_PATH, seed: int | None = None) -> int`: runs one game and returns the exit code (0 for a normal finish, 1 after an `OutpostError`). `seed=None` means pick a random seed for a new game. The file ends with `if __name__ == "__main__": sys.exit(main())`, so `python -m outpost` runs it and importing the module does not.
 **v1 behaviour:**
-1. Load content with `load_content(DATA_DIR)`.
-2. If `SAVE_PATH` exists and the player answers `y` to "Load saved game? (y/n)", load it. Otherwise start a new game with `new_world`, using a random seed.
-3. Loop: show the screen, ask for a command, parse it. `end_day`: call `engine.run_day`, then show the new screen with the day's log. `save`: call `save_world`. `quit`: stop. Unknown command: show a short help line.
-4. Catch `OutpostError` at the top level, show its message and exit with code 1.
-
-**Tests:** not unit-tested in v1. Check by hand: run `python -m outpost`, press Enter five times, type `save`, type `quit`, run it again and load the save.
+1. Load content with `load_content(data_dir)`.
+2. If `save_path` exists, ask `LOAD_PROMPT` with `ui.ask`. The answer `y` (any case, surrounding spaces ignored) loads the save with `load_world`. Any other answer, or no save file, starts a new game with `new_world(content, seed, COLONIST_NAMES)`.
+3. Loop. Whenever the world is new, loaded or has just advanced a day, show the screen (`ui.render`, with the log lines of the day just run, or none after a start or load). Then, if `engine.is_game_over(world)`, show `GAME_OVER_TEXT` and stop. Otherwise ask for a command with `ui.PROMPT` and parse it:
+   - `end_day`: call `engine.run_day(world, content, (order,))`.
+   - `save`: call `save_world(world, save_path)` and show `SAVED_TEXT`. The screen is not drawn again.
+   - `quit`: stop, without saving.
+   - Unknown command: show `ui.HELP_TEXT`. The screen is not drawn again.
+4. Catch `OutpostError` around the whole run, show its message with `ui.show` and return 1. Other exceptions (including the `ValueError` from `save_world` for a rule-breaking world) are not caught.
+**Decided before the main session:**
+- A save that fails to load (`SaveFileError`) ends the run with its message. It is never silently replaced by a new game, so the player decides what to do with the file.
+- `save_path` is in the working directory in v1, which exists, so nothing creates folders. If `SAVE_PATH` ever moves into a subfolder, `__main__` must create it.
+- A loaded world isn't checked against `content` (for example its resource ids). That is a Phase 2 item (see the roadmap).
+- Closed input needs no special code: `ui.ask` returns `"quit"`, which answers the load prompt as "not y" and then quits.
+**Tests (scripted input):** `tests/test_main.py`, split by topic if it would pass ~300 lines. Tests call `main(data_dir=..., save_path=..., seed=1)` with `tmp_path` and a hand-written `resources.json` (food, 30), replace `input` with `monkeypatch`, and read the output with `capsys`. They cover:
+- a new game then quit: no load prompt without a save file, day 1 shown, exit code 0;
+- one `end_day` then quit: day 2 shown, and the day's log lines appear on the next screen;
+- `save` then `quit`: the file exists, loads, and its seed is the one passed in;
+- with a save present, `y` resumes it and anything else starts a new game;
+- an unknown command shows `HELP_TEXT` and the game carries on;
+- a loaded world where everyone is dead shows the screen, then `GAME_OVER_TEXT`, and ends with exit code 0 without asking for a command;
+- a corrupt save answered `y` returns 1 and shows the message;
+- a missing data folder returns 1 and shows the message;
+- closed input exits with code 0.
+**Also check by hand:** run `python -m outpost`, press Enter five times, type `save`, type `quit`, run it again and load the save.

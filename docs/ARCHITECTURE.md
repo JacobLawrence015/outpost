@@ -48,6 +48,8 @@ Every session gets this file but only its own contract section. If a job isn't i
 | Save and load | `persistence` |
 | Screens, command parsing, all print and input | `ui` |
 | Wiring, seed choice, main loop, the starting crew's names | `__main__` |
+| Decide whether the game is over (no living colonists) | `engine.is_game_over`; `__main__` checks it before each command and stops |
+| The end-to-end 30-day test | its own session (roadmap item 11); with `content`, the only tests that read the real `data/` files |
 
 ## One day, step by step
 

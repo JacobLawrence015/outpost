@@ -35,7 +35,7 @@ class Colonist:
 @dataclass(frozen=True)
 class Building:
     id: str                           # unique in the world, e.g. "b1"
-    type_id: str                      # will key into Content.buildings (later)
+    type_id: str                      # keys into Content.buildings
 
 @dataclass(frozen=True)
 class World:
@@ -226,7 +226,7 @@ Later: `EventDef`, with `Content.events` (also last, with a default).
 
 All three have the same signature as `people`: `propose(world: World, content: Content, rng: random.Random) -> list[Change]`.
 
-**v1 (stub):** each returns a new empty list on every call, for any world. Each has its own test file (`tests/test_events.py`, `tests/test_buildings.py`, `tests/test_economy.py`). Tests: an empty list for a default world and for a world with no colonists, a different list object on each call, and the standard system checks in ARCHITECTURE.md.
+**v1 (stub; buildings only until session 18):** each returns a new empty list on every call, for any world. Each has its own test file (`tests/test_events.py`, `tests/test_buildings.py`, `tests/test_economy.py`). Tests: an empty list for a default world and for a world with no colonists, a different list object on each call, and the standard system checks in ARCHITECTURE.md.
 
 **Later:**
 - `events`: reads `content.events` and picks events with `rng`. Returns each event's effects as changes, plus a `log` change with the event text, and logs any death its own changes cause. Before its contract: decide where season names live (content can't import `clock`), which `rng` methods it may use (only `random()` keeps its numbers across Python versions), and where small `Change` builders shared by systems live (LOG.md).
@@ -250,6 +250,14 @@ All three have the same signature as `people`: `propose(world: World, content: C
 **Tests must cover:** production only; upkeep it can pay; upkeep it can't (idle line, no resource changes); two buildings where the first one's output pays the second one's upkeep; two buildings short of the same upkeep resource (the first runs, the second idles); an unknown type; no buildings; and the standard system checks in ARCHITECTURE.md. Tests build `Content` with hand-made `BuildingDef`s. These replace the stub tests in `tests/test_buildings.py`.
 **End-to-end:** this session changes the game on purpose (the starting hydroponics bay makes 2 food a day), so it regenerates `tests/expected/end_to_end_seed1.json` in the same commit and logs the reason (D17).
 **Other files this session may touch:** the engine test that pins the v1 stubs, if it fails. It was written to fail when a stub gets real behaviour (LOG session 7); change it to treat `buildings` as real and say so.
+**Decided in the buildings session** (the contract was silent on these):
+- Upkeep and production changes have the reason `"<building name> (<building id>) upkeep"` or `"<building name> (<building id>) production"`, naming the building as the idle line does. Every change's source is `"buildings"`.
+- Holding exactly the upkeep amount counts as "in full": the building runs and the resource lands on 0, which `apply_changes` allows. A building's own output can't pay its own upkeep, because the check comes before it runs.
+- Amounts are trusted, as `setup.new_world` trusts content: one change per `upkeep` and `produces` entry, with no check for zero or negative amounts.
+- A produced resource the world doesn't hold is still proposed (the running store counts it from 0). `apply_changes` refuses it, since a change can never add a resource; `setup` makes this impossible in a real game.
+- The unknown-type message is `building 'b2' has unknown type 'mine': not in content.buildings`, with ids quoted as in the engine's messages. It is raised wherever the building sits in the list, and no changes are returned.
+
+**Tests live in:** `tests/test_buildings.py`.
 
 ---
 
@@ -264,7 +272,7 @@ All three have the same signature as `people`: `propose(world: World, content: C
 - `run_day(world: World, content: Content, orders: Sequence[Order]) -> DayResult`: runs the steps in "One day, step by step" in ARCHITECTURE.md.
 - `is_game_over(world: World) -> bool`: `True` when no colonist in `world.colonists` is alive (a world with no colonists counts as over), otherwise `False`. It never raises and never changes the world.
 
-**Raises:** `ChangeError` (from `apply_changes`); `OrderError` for any order other than `end_day` (an empty `orders` is treated as `end_day`); `ValueError` from `clock` for a hand-made world whose day is below 1.
+**Raises:** `ChangeError` (from `apply_changes`); `OrderError` for any order other than `end_day` (an empty `orders` is treated as `end_day`); `ValueError` from `clock` for a hand-made world whose day is below 1. `run_day` also passes on any error a system raises, such as `ContentError` from `buildings` for a building whose type isn't in `content.buildings` (only a hand-made world, since `setup.fit_world` refuses unknown types).
 **Must not:** print, read files, or keep state between calls.
 **Tests must cover:** `new_world` (day 1, the given seed, resources from `start_amount` in content order, colonist ids and starting stats, no buildings, an empty name list); `make_rng` gives the same sequence for the same arguments and different sequences for different systems or days; each change kind; clamping at both ends; death at health 0 and skipping changes to dead colonists; every `ChangeError` case; `run_day` advances the date by exactly one day; the same inputs give the same `DayResult`; the input world is untouched; with the stub systems, only `people` changes affect the world; `is_game_over` (everyone alive, some dead, all dead, no colonists, a real `bool` returned, input untouched), in `tests/test_engine_game_over.py`.
 **Decided in the engine session** (the contract was silent on these):

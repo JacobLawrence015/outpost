@@ -84,7 +84,7 @@ No system imports another system. Nothing but `__main__` imports `engine`. If a 
 ## Coding conventions
 
 - Type hints on every function. Data types are `@dataclass(frozen=True)`, with tuples rather than lists inside them.
-- No global mutable state. No `print` or `input` outside `ui.py`. No file access outside `content.py`, `persistence.py` and the save-file check in `__main__.py`.
+- No global mutable state. In the game package, no `print` or `input` outside `ui.py`, and no file access outside `content.py`, `persistence.py` and the save-file check in `__main__.py`. Scripts in `tools/` read files and print as their contracts say.
 - Randomness comes only from a `random.Random` instance passed in; never call module-level `random` functions. The one exception: `__main__` picks the seed for a new game.
 - Each file except the empty `outpost/__init__.py` starts with a docstring saying what it is for and which CONTRACTS.md section it implements. Docstrings point at the contract rather than restating it, and explain only what the code itself needs explaining, so a contract change has one place to update.
 - A new field on a shared dataclass goes last, with a default (`field(default_factory=dict)`, `()` and so on), so existing code and tests keep working until their own session. Build dataclasses from data with keyword arguments, never by position.

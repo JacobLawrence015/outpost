@@ -431,7 +431,7 @@ The failed-save test doesn't predict the message, because a write error can name
 
 ---
 
-## tools/make_prompt.py (session 19, optional)
+## tools/make_prompt.py: one session's prompt in one file
 
 **Purpose:** build one session's prompt as a single file, so the human pastes one thing instead of assembling sections and files by hand. It is a tool for the human, not part of the game.
 **Run:** from the repo root, for example:
@@ -440,14 +440,14 @@ The failed-save test doesn't predict the message, because a write error can name
 python tools/make_prompt.py -s content.py -s clock.py -f outpost/content.py -f "tests/test_content_*.py" --note-file note.txt
 ```
 
-- `-s NAME` (repeatable): a CONTRACTS.md section. It matches the one `## ` heading whose text, with backticks removed, starts with `NAME`, ignoring case (`-s end-to-end`, `-s __main__.py`). No match, or more than one, is an error that lists the headings.
-- `-f PATH` (repeatable): a file to include whole. A pattern with `*` is expanded by the tool (PowerShell doesn't expand it), in sorted order. A path or pattern that matches nothing is an error.
-- `-n TEXT` or `--note-file PATH`: the session's closing instruction, added at the end.
+- `-s NAME` (repeatable): a CONTRACTS.md section. It matches the one `## ` heading whose text, with backticks removed, starts with `NAME`, ignoring case (`-s end-to-end`, `-s __main__.py`). No match is an error that lists every heading; more than one is an error that lists the matching ones.
+- `-f PATH` (repeatable): a file to include whole, given relative to the root with `/` or `\` (a leading `./` or `.\` is fine); an absolute path or one containing `..` is an error. A pattern with `*` is expanded by the tool (PowerShell doesn't expand it) to the files it matches, skipping folders, in `sorted()` order of their paths (capitals before lowercase). A path or pattern that matches no file is an error. A file named more than once is included once, where it first appears.
+- `-n TEXT` or `--note-file PATH` (not both; the path is relative to the root): the session's closing instruction, added at the end. Optional; a blank note is left out.
 - `--root PATH`: the repo root (default: the folder above `tools/`), so tests can point it at a temporary folder.
 
-**Output:** `prompt.md` in the root, in this order: `docs/PROJECT_BRIEF.md` and `docs/ARCHITECTURE.md` whole; the `models.py` and `tests/helpers.py` sections; the `-s` sections in the order given (each once, even if named again); each `-f` file under a `### File: <path>` heading in a fenced block whose fence is longer than any run of backticks in the file; then the note. A section runs from its heading up to, but not including, the next line that is exactly `---`, or to the end of the file. The file is UTF-8 with LF line endings. The tool prints what it included and the total line count.
-**Imports:** the standard library only. Nothing in `outpost/` imports it, and it imports nothing from `outpost/`.
+**Output:** `prompt.md` in the root, replaced on each run, in this order: `docs/PROJECT_BRIEF.md` and `docs/ARCHITECTURE.md` whole; the `models.py` and `tests/helpers.py` sections; the `-s` sections in the order given (each section once in the whole prompt, so naming one again, or naming one of those two, adds nothing); each `-f` file under a `### File: <path>` heading (relative to the root, with `/`) in a fenced block with no language tag, whose fence is at least three backticks and longer than any run of backticks in the file; then the note. A section runs from its heading up to, but not including, the next line that is exactly `---`, or to the end of the file. Parts are separated by a `---` line with a blank line either side. Trailing blank lines are trimmed from the docs, sections and note; files are shown exactly. Inputs are read as UTF-8, dropping a leading BOM and turning CRLF or CR into LF. The file is UTF-8 with LF line endings and no BOM. The tool prints `Included:`, one line per part, then `Wrote <path>: N lines`.
+**Errors:** a missing doc, a bad `-s`, `-f` or `--note-file`, or a file that isn't UTF-8 prints `error: ...` to stderr and exits with status 1, writing nothing (an old `prompt.md` is left as it was). `-n` with `--note-file` is a usage error (status 2).
+**Imports:** the standard library only. Nothing in `outpost/` imports it, and it imports nothing from `outpost/`. `tools/` is not a package, so the tests load the tool from its path.
 **Must not:** change any file except `prompt.md`.
-**Other files this session may touch:** add `prompt.md` to `.gitignore`.
-**Tests must cover:** a section cut at its `---` and at the end of the file; heading matching (prefix, case, backticks, no match, two matches); the brief, architecture, models and helpers parts always first and in order; a section named twice included once; files whole, with patterns expanded and sorted; a missing file or empty pattern; a file containing backtick fences; the note last; UTF-8 and LF output. Tests use `--root` with small fake docs in `tmp_path`.
+**Tests must cover:** a section cut at its `---` and at the end of the file; heading matching (prefix, case, backticks, no match, two matches); the brief, architecture, models and helpers parts always first and in order; a section named twice included once; files whole, with patterns expanded and sorted and folders skipped; a file named twice included once, and a `\` path; errors for a missing file, a folder, an empty pattern, an absolute or `..` path, a missing doc or note file, and a file that isn't UTF-8, none of which write anything; a file containing backtick fences; the note last, optional, from `-n` or `--note-file`; UTF-8 and LF output with no BOM; nothing changed but `prompt.md`; the printed summary; the default root; the imports; running as a script. Tests use `--root` with small fake docs in `tmp_path`.
 **Tests live in:** `tests/test_make_prompt.py`.

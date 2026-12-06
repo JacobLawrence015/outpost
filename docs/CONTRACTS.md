@@ -239,7 +239,14 @@ All three have the same signature as `people`: `propose(world: World, content: C
 - Every `SaveFileError` message starts with the file's path, then where the problem is, counting from 1 in file order. Example: `savegame.json: colonist 2 (id "c2"): "health" must be a whole number from 0 to 100`. Invalid JSON gives the line and column. Messages are shown to the player as they are.
 - `save_world` raises `SaveFileError` if it can't write (for example when the folder doesn't exist; it does not create folders). A failed save leaves any existing save file untouched and leaves no temporary file behind.
 - `load_world` returns tuples (not lists) for `colonists` and `buildings`, and keeps `resources` in file order.
+**Decided in the persistence session:**
+- `save_world` runs the same checks as `load_world` first and raises `ValueError`, before touching any file, if the world breaks one.
+- Messages end with the bad value (`..., got 150`). Places are named `world:`, `date:`, `resource N (id "x")`, `colonist N (id "x")` and `building N (id "x")`, with nothing extra for the top level. A newer save gives `unknown "format_version" 2 (expected 1)`.
+- The file has LF line endings and a final newline. The temporary file is flushed to disk before it replaces the save.
+- JSON that Python can't read (a number over 4,300 digits, very deep nesting) raises `SaveFileError`.
+
 ---
+
 
 ## ui.py
 
